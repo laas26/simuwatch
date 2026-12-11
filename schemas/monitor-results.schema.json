@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/laas26/simuwatch/schemas/monitor-results.schema.json",
+  "title": "SimuWatch - resultado normalizado de monitoramento sintetico",
+  "description": "Contrato versionado consumido pelo painel SimuWatch. Nao e o relatorio bruto do Playwright.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "source",
+    "target",
+    "run",
+    "overallStatus",
+    "summary",
+    "monitors"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "enum": ["automatic", "imported", "demo"]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "baseUrl"],
+      "properties": {
+        "kind": {
+          "enum": ["live", "mock"]
+        },
+        "baseUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^(https://|http://127\\.0\\.0\\.1(?::[0-9]+)?/)"
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "attempt",
+        "trigger",
+        "repository",
+        "commit",
+        "branch",
+        "workflow",
+        "startedAt",
+        "finishedAt",
+        "durationMs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "maxLength": 80
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "trigger": {
+          "enum": ["schedule", "workflow_dispatch", "local"]
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "workflow": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://github\\.com/"
+        }
+      }
+    },
+    "overallStatus": {
+      "enum": ["up", "degraded", "down", "unknown"]
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "tested", "up", "degraded", "down", "unknown", "checks"],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "up": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "degraded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "down": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pass", "fail", "unknown"],
+          "properties": {
+            "pass": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "fail": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "monitors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "route",
+          "status",
+          "tested",
+          "coverage",
+          "httpStatus",
+          "durationMs",
+          "startedAt",
+          "finishedAt",
+          "iframe",
+          "canvas",
+          "checks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$",
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "route": {
+            "type": "string",
+            "pattern": "^/",
+            "maxLength": 1000
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "maxLength": 2000
+          },
+          "status": {
+            "enum": ["up", "degraded", "down", "unknown"]
+          },
+          "tested": {
+            "type": "boolean"
+          },
+          "coverage": {
+            "enum": [
+              "Catálogo",
+              "Iframe",
+              "Renderização",
+              "Interação visual",
+              "Regra do jogo",
+              "Não declarada"
+            ]
+          },
+          "criticality": {
+            "type": "string",
+            "enum": ["alta", "media", "baixa"],
+            "description": "Classificacao do simulador no catalogo, copiada da allowlist para priorizar a triagem (opcional)."
+          },
+          "httpStatus": {
+            "type": ["integer", "null"],
+            "minimum": 100,
+            "maximum": 599
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": ["string", "null"],
+            "maxLength": 2000
+          },
+          "iframe": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["present", "visible"],
+            "properties": {
+              "present": {
+                "type": "boolean"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "src": {
+                "type": ["string", "null"],
+                "maxLength": 2000
+              },
+              "title": {
+                "type": ["string", "null"],
+                "maxLength": 500
+              }
+            }
+          },
+          "canvas": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "present",
+              "visible",
+              "inspectable",
+              "plausible",
+              "source",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "present": {
+                "type": "boolean"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "inspectable": {
+                "type": "boolean"
+              },
+              "plausible": {
+                "type": "boolean"
+              },
+              "source": {
+                "enum": ["page", "iframe", "none"]
+              },
+              "width": {
+                "type": ["number", "null"],
+                "minimum": 0
+              },
+              "height": {
+                "type": ["number", "null"],
+                "minimum": 0
+              },
+              "x": {
+                "type": ["number", "null"]
+              },
+              "y": {
+                "type": ["number", "null"]
+              }
+            }
+          },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "screenshotPath": {
+                "type": "string",
+                "pattern": "^(monitoracao/out/evidences/|\\./public/evidences/)[A-Za-z0-9._-]+\\.png$",
+                "maxLength": 500
+              }
+            }
+          },
+          "interaction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["executed", "responded"],
+            "properties": {
+              "executed": { "type": "boolean" },
+              "responded": { "type": ["boolean", "null"] },
+              "actionsCount": { "type": "integer", "minimum": 0, "maximum": 100 }
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "label", "status", "detail", "durationMs"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$",
+                  "maxLength": 100
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "status": {
+                  "enum": ["pass", "fail", "unknown"]
+                },
+                "detail": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

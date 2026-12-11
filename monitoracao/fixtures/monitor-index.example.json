@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-07T18:18:00.000Z",
+  "latest": {
+    "runId": "1001",
+    "attempt": 1,
+    "generatedAt": "2026-12-07T18:17:30.000Z",
+    "startedAt": "2026-12-07T18:17:00.000Z",
+    "finishedAt": "2026-12-07T18:17:30.000Z",
+    "overallStatus": "degraded",
+    "source": "automatic",
+    "target": {
+      "kind": "mock",
+      "baseUrl": "http://127.0.0.1:4173/"
+    },
+    "summary": {
+      "total": 2,
+      "tested": 2,
+      "up": 1,
+      "degraded": 1,
+      "down": 0,
+      "unknown": 0,
+      "checks": {
+        "pass": 13,
+        "fail": 1,
+        "unknown": 4
+      }
+    },
+    "path": "history/2026/12/07/1001-1.json",
+    "commit": "be0f182",
+    "branch": "develop"
+  },
+  "runs": [
+    {
+      "runId": "1001",
+      "attempt": 1,
+      "generatedAt": "2026-12-07T18:17:30.000Z",
+      "startedAt": "2026-12-07T18:17:00.000Z",
+      "finishedAt": "2026-12-07T18:17:30.000Z",
+      "overallStatus": "degraded",
+      "source": "automatic",
+      "target": {
+        "kind": "mock",
+        "baseUrl": "http://127.0.0.1:4173/"
+      },
+      "summary": {
+        "total": 2,
+        "tested": 2,
+        "up": 1,
+        "degraded": 1,
+        "down": 0,
+        "unknown": 0,
+        "checks": {
+          "pass": 13,
+          "fail": 1,
+          "unknown": 4
+        }
+      },
+      "path": "history/2026/12/07/1001-1.json",
+      "commit": "be0f182",
+      "branch": "develop"
+    },
+    {
+      "runId": "1000",
+      "attempt": 1,
+      "generatedAt": "2026-12-07T12:17:30.000Z",
+      "startedAt": "2026-12-07T12:17:00.000Z",
+      "finishedAt": "2026-12-07T12:17:30.000Z",
+      "overallStatus": "up",
+      "source": "automatic",
+      "target": {
+        "kind": "mock",
+        "baseUrl": "http://127.0.0.1:4173/"
+      },
+      "summary": {
+        "total": 4,
+        "tested": 4,
+        "up": 4,
+        "degraded": 0,
+        "down": 0,
+        "unknown": 0,
+        "checks": {
+          "pass": 24,
+          "fail": 0,
+          "unknown": 0
+        }
+      },
+      "path": "history/2026/12/07/1000-1.json",
+      "commit": "be0f182",
+      "branch": "develop"
+    }
+  ],
+  "retention": {
+    "days": 90,
+    "maxRuns": 500
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "simuwatch-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Frontend estatico do SimuWatch. Compilado a partir de TypeScript, sem dependencias de execucao e sem backend.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json && tsx scripts/copy-assets.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

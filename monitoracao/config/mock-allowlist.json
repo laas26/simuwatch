@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "hosts": ["127.0.0.1"],
+  "routes": [
+    {
+      "id": "arena-sumo",
+      "name": "Arena de Robos - Simulacao 2D (mock)",
+      "path": "/games/2d/arena-sumo/",
+      "requireCanvas": true,
+      "criticality": "alta",
+      "actions": [
+        { "type": "key", "value": "ArrowRight" }
+      ]
+    }
+  ],
+  "notes": "Allowlist exclusiva do servidor HTML local de testes. Nao autoriza nenhum dominio de producao."
+}

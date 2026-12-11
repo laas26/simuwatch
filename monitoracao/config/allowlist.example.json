@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "hosts": ["simuladores.example.com"],
+  "routes": [
+    {
+      "id": "simulador-autorizado",
+      "name": "Substitua pelo nome autorizado",
+      "path": "/caminho-confirmado/",
+      "startButtonText": "Jogar",
+      "requireCanvas": true,
+      "actions": [
+        { "type": "key", "value": "ArrowUp" },
+        { "type": "click" }
+      ]
+    }
+  ],
+  "notes": "Modelo inerte: example.com nao autoriza acesso a producao. Copie host e rotas somente apos confirmacao escrita do responsavel."
+}

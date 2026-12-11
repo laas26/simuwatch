@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "hosts": ["laas26.github.io", "127.0.0.1"],
+  "routes": [
+    {
+      "id": "arena-sumo",
+      "name": "Arena de Robôs — Simulação 2D",
+      "path": "/simuwatch/simuladores/arena-sumo/",
+      "readyDelayMs": 800,
+      "requireIframe": false,
+      "requireCanvas": true,
+      "criticality": "alta",
+      "startButtonText": "Iniciar",
+      "actions": [
+        { "type": "click", "x": 480, "y": 300 },
+        { "type": "key", "value": "ArrowUp" },
+        { "type": "key", "value": "ArrowRight" }
+      ]
+    },
+    {
+      "id": "robo-labirinto",
+      "name": "Navegação em Labirinto — Simulação 2D",
+      "path": "/simuwatch/simuladores/robo-labirinto/",
+      "readyDelayMs": 800,
+      "requireIframe": false,
+      "requireCanvas": true,
+      "criticality": "media",
+      "startButtonText": "PF",
+      "actions": [
+        { "type": "key", "value": "ArrowRight" },
+        { "type": "key", "value": "ArrowUp" }
+      ]
+    }
+  ],
+  "notes": "Aplicacoes proprias do SimuWatch publicadas em https://laas26.github.io/simuwatch/. O host 127.0.0.1 existe apenas para execucao local do modo live (SIMUWATCH_MONITOR_LOCAL_HTTP=true) contra os mesmos arquivos servidos na maquina; nenhum dominio de terceiros esta autorizado."
+}

@@ -1,0 +1,1233 @@
+import { CATALOG, CATEGORIES, COVERAGE_LEVELS, getDemoRows } from './data.js';
+import type { CatalogGame } from './data.js';
+import {
+  adaptMonitorResult,
+  isMonitorStale,
+  validateMonitorIndex,
+  validateMonitorPayload,
+} from './monitor-adapter.js';
+import type {
+  AdaptedMonitor,
+  CanvasInfo,
+  IframeInfo,
+  MonitorIndex,
+  MonitorSimulator,
+  StaleInfo,
+} from './monitor-adapter.js';
+import { normalizeText, parsePlaywrightReport } from './parser.js';
+import type { ParsedReport, ReportAttachment, ReportCase } from './parser.js';
+import { RUNBOOKS } from './runbooks.js';
+
+function requireElement<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) {
+    throw new Error(`Painel: elemento de interface não encontrado no documento: ${selector}`);
+  }
+  return element;
+}
+
+const app = requireElement<HTMLElement>('#app');
+const fileInput = requireElement<HTMLInputElement>('#report-file');
+const toast = requireElement<HTMLElement>('#toast');
+const navButtons = [...document.querySelectorAll<HTMLButtonElement>('.nav-link[data-view]')];
+
+const MONITOR_DATA_BASE = './monitor-data/';
+const LIVE_REPORT_PATH = './public/data/live-report.json';
+const DEMO_SCENARIOS_PATH = './public/data/demo-scenarios.json';
+const MAX_MONITOR_BYTES = 5 * 1024 * 1024;
+
+type SourceKind = 'demo' | 'imported' | 'monitor';
+type ViewName = 'overview' | 'inventory' | 'runbooks' | 'guide';
+type MonitorState = 'idle' | 'loading' | 'ready' | 'missing' | 'invalid' | 'error';
+type MonitorView = 'automatic' | 'mock' | 'imported';
+
+interface DashboardRow extends Omit<CatalogGame, 'route' | 'frameTitle' | 'criticality'> {
+  status: string;
+  coverage: string;
+  cases: ReportCase[];
+  evidence: ReportAttachment[];
+  route: string | null;
+  frameTitle: string | null;
+  duration: number;
+  lastRun: string;
+  error: string | null;
+  httpStatus: number | null;
+  iframe: IframeInfo | null;
+  canvas: CanvasInfo | null;
+  interaction: MonitorSimulator['interaction'];
+  tested: boolean;
+  criticality: string | null;
+}
+
+interface AppState {
+  view: ViewName;
+  source: SourceKind;
+  imported: ParsedReport | AdaptedMonitor | null;
+  query: string;
+  category: string;
+  status: string;
+  coverage: string;
+  selectedId: string | null;
+  preview: boolean;
+  runbookId: string;
+  monitor: AdaptedMonitor | null;
+  demoScenarios: AdaptedMonitor | null;
+  monitorView: MonitorView;
+  monitorOrigin: 'packaged' | 'published' | null;
+  monitorIndex: MonitorIndex | null;
+  monitorState: MonitorState;
+  monitorError: string | null;
+  monitorStale: StaleInfo | null;
+  monitorLoadedAt: string | null;
+}
+
+const state: AppState = {
+  view: 'overview',
+  source: 'demo',
+  imported: null,
+  query: '',
+  category: 'all',
+  status: 'all',
+  coverage: 'all',
+  selectedId: null,
+  preview: false,
+  runbookId: RUNBOOKS[0].id,
+  monitor: null,
+  demoScenarios: null,
+  monitorView: 'automatic',
+  monitorOrigin: null,
+  monitorIndex: null,
+  monitorState: 'idle',
+  monitorError: null,
+  monitorStale: null,
+  monitorLoadedAt: null,
+};
+
+interface StatusDetail {
+  label: string;
+  short: string;
+  tone: string;
+}
+
+const STATUS: Record<string, StatusDetail> = {
+  passed: { label: 'Aprovado', short: 'Aprovado', tone: 'success' },
+  failed: { label: 'Falhou', short: 'Falha', tone: 'danger' },
+  unstable: { label: 'Instável', short: 'Instável', tone: 'warning' },
+  skipped: { label: 'Não executado', short: 'Não executado', tone: 'muted' },
+  'not-run': { label: 'Sem caso neste arquivo', short: 'Sem caso', tone: 'muted' },
+  up: { label: 'No ar', short: 'No ar', tone: 'success' },
+  degraded: { label: 'Degradado', short: 'Degradado', tone: 'warning' },
+  down: { label: 'Fora do ar', short: 'Fora do ar', tone: 'danger' },
+  unknown: { label: 'Não testado', short: 'Não testado', tone: 'muted' },
+};
+
+const TITLES: Record<ViewName, [string, string]> = {
+  overview: ['Visão geral', 'Saúde do catálogo público'],
+  inventory: ['Inventário', 'Simuladores monitorados'],
+  runbooks: ['Operação', 'Runbooks de triagem'],
+  guide: ['Guia', 'Como usar o SimuWatch'],
+};
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[character] as string));
+}
+
+function errorText(error: unknown): string {
+  if (typeof error === 'string') return error;
+  if (error && typeof (error as any).message === 'string') return (error as any).message;
+  return error ? JSON.stringify(error) : '';
+}
+
+function getRows(): DashboardRow[] {
+  if (state.source === 'demo' || !state.imported) return getDemoRows() as unknown as DashboardRow[];
+  const isMonitor = state.source === 'monitor';
+  const imported = state.imported;
+  return CATALOG.map((game) => {
+    const result = imported.bySimulator.get(game.id);
+    return {
+      ...game,
+      status: result?.status ?? (isMonitor ? 'unknown' : 'not-run'),
+      coverage: result?.coverage ?? 'Não declarada',
+      cases: result?.cases ?? [],
+      evidence: result?.evidence ?? [],
+      route: result?.route ?? game.route ?? null,
+      frameTitle: result?.frameTitle ?? game.frameTitle ?? null,
+      duration: result?.duration ?? 0,
+      lastRun: result?.lastRun ?? (isMonitor ? 'Sem monitoramento' : 'Sem caso associado neste arquivo'),
+      error: result?.error ?? null,
+      httpStatus: result?.httpStatus ?? null,
+      iframe: result?.iframe ?? null,
+      canvas: result?.canvas ?? null,
+      interaction: result?.interaction ?? null,
+      tested: result?.tested ?? false,
+      criticality: result?.criticality ?? null,
+    };
+  });
+}
+
+function activeMonitor(): AdaptedMonitor | null {
+  if (state.source === 'monitor' && state.imported && 'kind' in state.imported && state.imported.kind === 'monitor') {
+    return state.imported;
+  }
+  return state.monitor;
+}
+
+interface Metrics {
+  passed: number;
+  failed: number;
+  unstable: number;
+  skipped: number;
+  observed: number;
+}
+
+function metrics(rows: DashboardRow[] = getRows()): Metrics {
+  const isUp = (status: string) => status === 'passed' || status === 'up';
+  const isDown = (status: string) => status === 'failed' || status === 'down';
+  const isDegraded = (status: string) => status === 'unstable' || status === 'degraded';
+  return {
+    passed: rows.filter((row) => isUp(row.status)).length,
+    failed: rows.filter((row) => isDown(row.status)).length,
+    unstable: rows.filter((row) => isDegraded(row.status)).length,
+    skipped: rows.filter((row) => ['skipped', 'not-run', 'unknown'].includes(row.status)).length,
+    observed: rows.filter((row) => isUp(row.status) || isDown(row.status) || isDegraded(row.status)).length,
+  };
+}
+
+function monitorMetrics(monitor: AdaptedMonitor | null): Metrics {
+  if (!monitor) return metrics();
+  const { up, degraded, down, unknown } = monitor.summary;
+  return {
+    passed: up,
+    failed: down,
+    unstable: degraded,
+    skipped: unknown,
+    observed: up + degraded + down,
+  };
+}
+
+function statusPill(status: string): string {
+  const details = STATUS[status] ?? STATUS['not-run'];
+  return `<span class="status-pill status-${details.tone}"><span class="status-mark" aria-hidden="true"></span>${details.label}</span>`;
+}
+
+function statusLabel(status: string): string {
+  return (STATUS[status] ?? STATUS['not-run']).short;
+}
+
+const CRITICALITY: Record<string, { label: string; short: string }> = {
+  alta: { label: 'CRITICIDADE ALTA', short: 'criticidade alta' },
+  media: { label: 'CRITICIDADE MÉDIA', short: 'criticidade média' },
+  baixa: { label: 'CRITICIDADE BAIXA', short: 'criticidade baixa' },
+};
+
+// A criticidade vem da allowlist do monitor. Sem valor declarado o chip nao
+// e renderizado: o painel nao infere prioridade a partir de outros campos.
+function criticalityChip(value: string | null | undefined): string {
+  const detail = value ? CRITICALITY[value] : undefined;
+  if (!detail || !value) return '';
+  return `<span class="criticality-chip criticality-${escapeHtml(value)}">${detail.label}</span>`;
+}
+
+function criticalityShort(value: string | null | undefined): string {
+  const detail = value ? CRITICALITY[value] : undefined;
+  return detail ? `${detail.short} · ` : '';
+}
+
+function durationLabel(milliseconds: number): string {
+  const value = Number(milliseconds) || 0;
+  if (!value) return '—';
+  return value >= 1000 ? `${(value / 1000).toFixed(1).replace('.', ',')} s` : `${Math.round(value)} ms`;
+}
+
+function dateLabel(value: string | null | undefined): string {
+  if (!value || value === 'Amostra demonstrativa' || value === 'Importado nesta sessão') return value || '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+// Selo de frescor: mostra quando o painel buscou os dados publicados, que
+// acompanha a verificacao automatica configurada em MONITOR_REFRESH_MS.
+function freshnessAge(): string {
+  if (state.source !== 'monitor' || state.monitorState !== 'ready' || !state.monitorLoadedAt) return '';
+  const loadedAt = Date.parse(state.monitorLoadedAt);
+  if (Number.isNaN(loadedAt)) return '';
+  const minutes = Math.floor((Date.now() - loadedAt) / 60_000);
+  if (minutes < 1) return 'agora';
+  return `há ${minutes} min`;
+}
+
+function approvedGameUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    const approved = url.protocol === 'https:' && !url.username && !url.password && (
+      host === 'laas26.github.io' || host.endsWith('.laas26.github.io')
+    );
+    return approved ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeHttpsUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function monitorNotice(): string {
+  if (state.monitorState === 'loading') {
+    return '<p class="monitor-inline-note">Verificando dados automáticos publicados em <code>./monitor-data/</code>…</p>';
+  }
+  if (state.monitorState === 'missing') {
+    return `<p class="monitor-inline-note monitor-inline-warn"><b>Sem dados automáticos publicados.</b> ${escapeHtml(state.monitorError || 'O painel segue em modo demonstrativo.')}</p>`;
+  }
+  if (state.monitorState === 'invalid' || state.monitorState === 'error') {
+    return `<p class="monitor-inline-note monitor-inline-warn"><b>Dados automáticos indisponíveis.</b> ${escapeHtml(state.monitorError || 'O painel segue em modo demonstrativo.')}</p>`;
+  }
+  return '';
+}
+
+function monitorSourceBanner(monitor: AdaptedMonitor): string {
+  const stale = monitor === state.monitor && Boolean(state.monitorStale?.stale);
+  const mode = monitor.target.kind === 'mock' ? 'MOCK LOCAL' : 'LIVE';
+  const selectedMockScenarios = state.monitorView === 'mock' && monitor === state.demoScenarios;
+  const heading = selectedMockScenarios
+    ? 'CENÁRIOS MOCK'
+    : stale
+      ? monitor.target.kind === 'live' ? 'EXECUÇÃO REAL DESATUALIZADA' : 'DADOS AUTOMÁTICOS DESATUALIZADOS'
+      : monitor.target.kind === 'live' ? 'EXECUÇÃO REAL MAIS RECENTE' : 'DADOS AUTOMÁTICOS';
+  const counts = monitor.summary;
+  const ageHours = Math.max(0, Math.round(monitor === state.monitor ? state.monitorStale?.ageHours ?? 0 : 0));
+  const freshness = freshnessAge();
+  return `<section class="source-banner ${stale ? 'source-stale' : 'source-monitor'}" aria-label="${monitor.target.kind === 'mock' ? 'Cenários demonstrativos mock' : 'Última execução real do monitoramento'}">
+    <span class="source-icon" aria-hidden="true">${monitor.target.kind === 'mock' ? 'D' : 'L'}</span>
+    <div>
+      <strong>${heading}</strong>
+      <p>Última execução ${escapeHtml(dateLabel(monitor.generatedAt))} · ${mode} · run <b>${escapeHtml(monitor.run.id)}</b> / tentativa ${escapeHtml(monitor.run.attempt)} · commit <b>${escapeHtml(String(monitor.run.commit).slice(0, 9))}</b>.</p>
+      <p>${counts.up} no ar · ${counts.degraded} degradado(s) · ${counts.down} fora do ar · ${counts.unknown} não testado(s).</p>
+      ${selectedMockScenarios ? '<p class="monitor-refresh-note">Capturas sintéticas dos cenários de teste. As imagens dos jogos ficam na execução real.</p>' : ''}
+      ${freshness ? `<p class="monitor-refresh-note">Dados carregados ${escapeHtml(freshness)} · verificação automática a cada 5 min.</p>` : ''}
+      ${stale ? `<p class="monitor-alert">A última execução tem cerca de ${ageHours} h. Isso excede a janela esperada de 12 h; confira a atualização antes de tratar o estado como atual.</p>` : ''}
+    </div>
+    <span class="source-banner-side">${stale ? monitor.target.kind === 'live' ? 'VERIFICAR ATUALIZAÇÃO' : 'VERIFICAR WORKFLOW' : selectedMockScenarios ? 'MODO DEMONSTRATIVO' : monitor.target.kind === 'mock' ? 'ORIGEM: MONITOR' : 'DADOS REAIS'}</span>
+  </section>`;
+}
+
+function importedMonitorBanner(monitor: AdaptedMonitor): string {
+  const counts = monitor.summary;
+  return `<section class="source-banner source-monitor" aria-label="Aviso sobre resultado normalizado importado">
+    <span class="source-icon" aria-hidden="true">M</span>
+    <div><strong>RESULTADO NORMALIZADO IMPORTADO</strong><p>${escapeHtml(monitor.metadata.fileName)} · ${escapeHtml(dateLabel(monitor.generatedAt))}. O JSON e as capturas foram lidos localmente nesta sessão.</p>
+      <p>${counts.up} no ar · ${counts.degraded} degradado(s) · ${counts.down} fora do ar · ${counts.unknown} não testado(s).</p></div>
+    <span class="source-banner-side">SOMENTE NESTA SESSÃO</span>
+  </section>`;
+}
+
+function sourceBanner(): string {
+  const currentMonitor = activeMonitor();
+  if (state.source === 'monitor' && currentMonitor) {
+    return state.monitorView === 'imported'
+      ? importedMonitorBanner(currentMonitor)
+      : monitorSourceBanner(currentMonitor);
+  }
+  if (state.source === 'demo') {
+    return `<section class="source-banner source-demo" aria-label="Aviso sobre dados demonstrativos">
+      <span class="source-icon" aria-hidden="true">D</span>
+      <div><strong>DADOS DEMONSTRATIVOS</strong><p>Amostra cenográfica para apresentar estados e triagem. Não representa execução, disponibilidade nem incidentes reais do site.</p><p class="monitor-refresh-note">Criticidade ilustrativa: em dados do monitor, a classificação vem da allowlist.</p>${monitorNotice()}</div>
+      <span class="source-banner-side">MODO DE APRESENTAÇÃO</span>
+    </section>`;
+  }
+  const name = state.imported?.metadata.fileName || 'relatório Playwright';
+  const when = state.imported?.metadata.startedAt ? ` · ${dateLabel(state.imported.metadata.startedAt)}` : '';
+  return `<section class="source-banner source-imported" aria-label="Aviso sobre relatório importado">
+    <span class="source-icon" aria-hidden="true">I</span>
+    <div><strong>RELATÓRIO IMPORTADO LOCALMENTE</strong><p>${escapeHtml(name)}${escapeHtml(when)}. O arquivo foi lido no navegador e não foi enviado a um servidor.</p></div>
+    <span class="source-banner-side">SOMENTE NESTA SESSÃO</span>
+  </section>`;
+}
+
+function actionButtons(): string {
+  const currentMonitor = activeMonitor();
+  const viewingLive = state.source === 'monitor' && currentMonitor?.target.kind === 'live' && state.monitorView === 'automatic';
+  const viewingMock = state.source === 'monitor' && currentMonitor?.target.kind === 'mock' && state.monitorView === 'mock';
+  const mockToggle = !viewingMock
+    ? '<button class="button button-secondary" type="button" data-action="use-mock">Cenários mock</button>'
+    : '';
+  const liveToggle = state.monitor && !viewingLive
+    ? '<button class="button button-secondary" type="button" data-action="use-live">Execução real</button>'
+    : '';
+  const reload = viewingLive
+    ? '<button class="button button-secondary" type="button" data-action="reload-monitor">Atualizar execução</button>'
+    : '';
+  const reset = state.source === 'monitor' || state.source === 'imported'
+    ? '<button class="button button-secondary" type="button" data-action="reset-demo">Amostra cenográfica</button>'
+    : '';
+  return `<div class="heading-actions">
+    <div class="import-action">
+      <button class="button button-primary" type="button" data-action="open-import" aria-describedby="import-formats"><span class="button-icon" aria-hidden="true">＋</span>Importar arquivo</button>
+      <span class="import-hint" id="import-formats">Relatório Playwright ou resultado do monitor (.json)</span>
+    </div>
+    ${mockToggle}${liveToggle}${reload}${reset}
+  </div>`;
+}
+
+function pageHeading(): string {
+  const [eyebrow, title] = TITLES[state.view];
+  const description = state.view === 'overview'
+    ? state.source === 'monitor'
+      ? activeMonitor()?.target.kind === 'mock'
+        ? 'Explore resultados e capturas dos cenários executados localmente; eles não representam disponibilidade real.'
+        : 'Acompanhe a última execução real, seus screenshots e a data em que os simuladores foram verificados.'
+      : 'Acompanhe sinais públicos e encontre instruções úteis para quem mantém o site.'
+    : state.view === 'inventory'
+      ? state.source === 'monitor'
+        ? 'Inventário do catálogo público; simulador sem monitoramento permanece não testado, nunca aprovado.'
+        : 'Inventário do catálogo público; um simulador sem caso importado não é considerado aprovado nem falho.'
+      : state.view === 'guide'
+        ? 'Entenda a finalidade do painel, de onde vêm os dados e como interpretar cada estado antes de agir.'
+        : 'Procedimentos para investigar falhas sem acesso ao código-fonte do site.';
+  const isGuide = state.view === 'guide';
+  return `<section class="page-heading">
+    <div><p class="eyebrow">${eyebrow} <span class="eyebrow-slash">/</span> SIMUWATCH</p><h1>${title}</h1><p class="page-description">${description}</p></div>
+    ${isGuide ? '' : actionButtons()}
+  </section>${isGuide ? '' : sourceBanner()}`;
+}
+
+function countByCategory(): { category: string; count: number }[] {
+  return CATEGORIES.map((category) => ({
+    category,
+    count: CATALOG.filter((game) => game.category === category).length,
+  }));
+}
+
+function coverageRows(rows: DashboardRow[]): string {
+  const visibleLevels = COVERAGE_LEVELS.filter((level) => level !== 'Não declarada');
+  const observed = rows.filter((row) => !['not-run', 'skipped', 'unknown'].includes(row.status));
+  const total = observed.length || 1;
+  return visibleLevels.map((level) => {
+    const count = observed.filter((row) => row.coverage === level).length;
+    return `<div class="coverage-row"><div class="coverage-label"><span>${escapeHtml(level)}</span><strong>${count}</strong></div><div class="coverage-track"><span style="width:${Math.min(100, Math.round((count / total) * 100))}%"></span></div></div>`;
+  }).join('');
+}
+
+function monitorReportDetails(): string {
+  const monitor = activeMonitor();
+  if (!monitor) return '';
+  const summary = monitor.summary;
+  return `<div class="report-meta">
+    <span>run <b>${escapeHtml(monitor.run.id)}</b> / tentativa ${escapeHtml(monitor.run.attempt)}</span>
+    <span>modo: <b>${monitor.target.kind === 'mock' ? 'mock local' : 'live'}</b></span>
+    <span>commit: <b>${escapeHtml(String(monitor.run.commit).slice(0, 9))}</b></span>
+    <span>${summary.up} no ar · ${summary.degraded} degradado(s) · ${summary.down} fora do ar · ${summary.unknown} não testado(s)</span>
+  </div>`;
+}
+
+function monitorHistoryMarkup(): string {
+  if (state.monitorOrigin === 'packaged' || state.monitorView !== 'automatic') return '';
+  const index = state.monitorIndex;
+  if (!index) {
+    return `<section class="panel monitor-history-panel"><div class="panel-heading"><div><p class="eyebrow">HISTÓRICO</p><h3>Histórico automático</h3></div><span class="panel-stamp">INDISPONÍVEL</span></div><div class="empty-state compact-empty"><strong>Índice histórico não publicado</strong><span>O último resultado foi carregado, mas <code>index.json</code> não está disponível ou é inválido.</span></div></section>`;
+  }
+  const runs = Array.isArray(index.runs) ? index.runs.slice(0, 8) : [];
+  const stale = Boolean(state.monitorStale?.stale);
+  return `<section class="panel monitor-history-panel">
+    <div class="panel-heading"><div><p class="eyebrow">HISTÓRICO</p><h3>Execuções publicadas</h3></div><span class="panel-stamp">${index.runs.length} REGISTRO(S)</span></div>
+    <p class="panel-subtitle">Retenção: ${escapeHtml(index.retention.days)} dias · até ${escapeHtml(index.retention.maxRuns)} execuções. Índice gerado em ${escapeHtml(dateLabel(index.generatedAt))}.</p>
+    ${stale ? '<div class="monitor-alert monitor-alert-block">O resultado mais recente está fora da janela de 12 h. O histórico abaixo pode não refletir o estado atual.</div>' : ''}
+    <div class="history-list">
+      ${runs.length ? runs.map((run) => `<div class="history-row">
+        <div class="history-when"><strong>${escapeHtml(dateLabel(run.generatedAt))}</strong><small>run ${escapeHtml(run.runId)} / tentativa ${escapeHtml(run.attempt)} · ${run.target.kind === 'mock' ? 'mock' : 'live'}</small></div>
+        <span class="history-counts">${run.summary.up} no ar · ${run.summary.down} fora · ${run.summary.unknown} sem teste</span>
+        ${statusPill(run.overallStatus)}
+        <a class="history-link" href="${escapeHtml(`./monitor-data/${run.path}`)}" target="_blank" rel="noopener noreferrer">Abrir JSON <span aria-hidden="true">↗</span></a>
+      </div>`).join('') : '<div class="empty-state compact-empty"><strong>Nenhuma execução no índice</strong><span>O workflow ainda não publicou um resultado válido.</span></div>'}
+    </div>
+  </section>`;
+}
+
+function monitorExecutionGallery(): string {
+  const monitor = activeMonitor();
+  if (state.source !== 'monitor' || !monitor) return '';
+  const entries = monitor.monitors;
+  if (!entries.length) return '';
+  const isMock = monitor.target.kind === 'mock';
+  const evidenceUrl = (rawPath: string | undefined): string | null => {
+    if (!rawPath) return null;
+    if (/^\.\/public\/evidences\/[A-Za-z0-9._-]+\.png$/.test(rawPath)) return rawPath;
+    if (/^monitoracao\/out\/evidences\/[A-Za-z0-9._-]+\.png$/.test(rawPath)) return `../${rawPath}`;
+    return null;
+  };
+  return `<section class="panel execution-gallery" aria-label="${isMock ? 'Resultados dos cenários mock' : 'Execução real mais recente'}">
+    <div class="panel-heading"><div><p class="eyebrow">${isMock ? 'DEMONSTRAÇÃO' : 'EVIDÊNCIAS REAIS'}</p><h3>${isMock ? 'Cenários mock' : 'Última execução real'}</h3></div><span class="panel-stamp">${entries.length} SIMULADOR(ES)</span></div>
+    <p class="panel-subtitle">${isMock ? 'Estados e capturas produzidos nos cenários locais de demonstração.' : `Executado em ${escapeHtml(dateLabel(monitor.generatedAt))}. As imagens abaixo pertencem a esta execução.`}</p>
+    <div class="execution-grid">${entries.map((entry) => {
+      const screenshot = evidenceUrl(entry.evidence?.screenshotPath);
+      const interaction = entry.interaction
+        ? `Interação ${entry.interaction.executed ? 'executada' : 'não executada'} · resposta ${entry.interaction.responded === null ? 'desconhecida' : entry.interaction.responded ? 'detectada' : 'não detectada'}`
+        : 'Interação não configurada';
+      return `<article class="execution-card"><div class="execution-card-heading"><div><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(dateLabel(entry.finishedAt))} · HTTP ${entry.httpStatus ?? '—'}</small></div><div class="execution-card-status">${statusPill(entry.status)}${criticalityChip(entry.criticality)}</div></div>
+        ${screenshot ? `<a class="execution-image-link" href="${escapeHtml(screenshot)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(screenshot)}" alt="Screenshot de ${escapeHtml(entry.name)}" loading="lazy"><span>Abrir screenshot ↗</span></a>` : '<div class="execution-image-missing">Screenshot não disponível nesta execução.</div>'}
+        <p class="execution-card-meta">${escapeHtml(interaction)}</p></article>`;
+    }).join('')}</div>
+  </section>`;
+}
+
+function renderOverview(): string {
+  const isMonitor = state.source === 'monitor';
+  const rows = getRows();
+  const selectedMonitor = activeMonitor();
+  const stats = isMonitor ? monitorMetrics(selectedMonitor) : metrics(rows);
+  const issueRows = rows.filter((row) => ['failed', 'unstable', 'down', 'degraded'].includes(row.status)).slice(0, 4);
+  const monitorIssues = (selectedMonitor?.monitors ?? []).filter((monitor) => ['down', 'degraded'].includes(monitor.status)).slice(0, 4);
+  const issueCount = isMonitor ? monitorIssues.length : issueRows.length;
+  const categories = countByCategory();
+  const fileCases = state.imported?.cases ?? [];
+  const topCases = fileCases.slice(0, 4);
+  const resultTotal = isMonitor ? selectedMonitor?.summary.total ?? 0 : CATALOG.length;
+  const percentage = resultTotal ? Math.round((stats.observed / resultTotal) * 100) : 0;
+  const actualCases = state.imported ? fileCases.length : CATALOG.length;
+  const reportDetails = isMonitor
+    ? monitorReportDetails()
+    : state.imported
+      ? `<div class="report-meta"><span>${actualCases} caso(s) no arquivo</span>${state.imported.metadata.branch ? `<span>branch: <b>${escapeHtml(state.imported.metadata.branch)}</b></span>` : ''}${state.imported.metadata.commit ? `<span>commit: <b>${escapeHtml(state.imported.metadata.commit.slice(0, 9))}</b></span>` : ''}</div>`
+      : `<div class="report-meta"><span>${CATALOG.length} estados de exemplo</span><span>sem execução real</span></div>`;
+  const artifacts = state.imported?.artifacts ?? [];
+  const runUrl = safeHttpsUrl(state.imported?.metadata.runUrl);
+  const artifactEntries = [
+    ...(runUrl ? [{ name: 'Execução do workflow', url: runUrl, path: '' }] : []),
+    ...artifacts,
+  ];
+  const artifactLinks = artifactEntries.length ? `<div class="artifact-list">${artifactEntries.map((artifact) => {
+    const link = safeHttpsUrl(artifact.url);
+    return link
+      ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(artifact.name)} <span aria-hidden="true">↗</span></a>`
+      : `<span class="artifact-path">${escapeHtml(artifact.name)}${artifact.path ? ` · ${escapeHtml(artifact.path)}` : ' · sem URL no JSON'}</span>`;
+  }).join('')}</div>` : '';
+
+  return `<section class="hero-panel">
+      <div class="hero-copy">
+        <p class="hero-kicker"><span class="hero-kicker-line"></span> MONITORAMENTO DE CAIXA-PRETA</p>
+        <h2>Veja o sinal.<br /><em>Encontre o próximo passo.</em></h2>
+        <p>Uma visão pós-publicação do catálogo e dos simuladores. Evidências e runbooks ajudam o responsável a investigar, sem depender do código-fonte do simulador.</p>
+        <div class="hero-actions">${isMonitor ? `<button class="button button-light" type="button" data-action="${state.monitorView === 'mock' ? 'use-live' : 'reload-monitor'}">${state.monitorView === 'mock' ? 'Ver execução real' : 'Atualizar execução'} <span aria-hidden="true">↗</span></button><button class="text-button" type="button" data-view="inventory">Explorar inventário <span aria-hidden="true">→</span></button>` : '<button class="button button-light" type="button" data-view="inventory">Explorar inventário <span aria-hidden="true">→</span></button>'}</div>
+      </div>
+      <div class="hero-visual" aria-label="Inventário de ${CATALOG.length} simuladores em ${CATEGORIES.length} categorias">
+        <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
+        <div class="hero-center"><span class="hero-center-label">CATÁLOGO</span><strong>${CATALOG.length}</strong><span>simuladores</span></div>
+        <span class="orbit-tag tag-one">${CATEGORIES.length} categorias</span><span class="orbit-tag tag-two">público</span><span class="orbit-tag tag-three">sem código</span>
+      </div>
+      <div class="hero-bottom"><span><i class="tiny-square"></i> OBSERVAÇÃO PÚBLICA</span><span>Sem acesso ao repositório de publicação</span><span class="hero-index">01 <b>/</b> 03</span></div>
+    </section>
+
+    ${isMonitor ? monitorExecutionGallery() : ''}
+
+    <section class="metric-grid" aria-label="Indicadores do painel">
+      <article class="metric-card metric-primary"><div class="metric-top"><span>Inventário público</span><span class="metric-symbol">01</span></div><div class="metric-value">${CATALOG.length}<span class="metric-unit"> simuladores</span></div><p>Listados no catálogo · ${CATEGORIES.length} categorias</p><div class="metric-foot"><span class="metric-dot dot-green"></span><span>Fonte pública inventariada</span></div></article>
+      <article class="metric-card"><div class="metric-top"><span>Com resultado</span><span class="metric-symbol">02</span></div><div class="metric-value">${stats.observed}<span class="metric-unit"> / ${resultTotal}</span></div><p>Simuladores com status classificável</p><div class="metric-foot"><span class="metric-bar"><i style="width:${percentage}%"></i></span><span>${percentage}% ${isMonitor ? 'desta execução' : state.source === 'demo' ? 'na amostra' : 'do inventário'}</span></div></article>
+      <article class="metric-card"><div class="metric-top"><span>Falhas</span><span class="metric-symbol metric-symbol-red">03</span></div><div class="metric-value">${stats.failed}<span class="metric-unit"> simuladores</span></div><p>${isMonitor ? 'Fora do ar no último resultado' : 'Falha final no dado exibido'}</p><div class="metric-foot"><span class="metric-dot dot-red"></span><span>${isMonitor ? 'Monitor automático' : state.source === 'demo' ? 'Exemplo, não incidente real' : 'No arquivo importado'}</span></div></article>
+      <article class="metric-card"><div class="metric-top"><span>Instabilidade</span><span class="metric-symbol metric-symbol-amber">04</span></div><div class="metric-value">${stats.unstable}<span class="metric-unit"> simuladores</span></div><p>${isMonitor ? 'Degradado no último resultado' : 'Falhou em tentativa anterior e passou'}</p><div class="metric-foot"><span class="metric-dot dot-amber"></span><span>${isMonitor ? 'Monitor automático' : state.source === 'demo' ? 'Exemplo de retry' : 'Importado do último resultado'}</span></div></article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="panel panel-categories">
+        <div class="panel-heading"><div><p class="eyebrow">INVENTÁRIO</p><h3>Distribuição do catálogo</h3></div><span class="panel-stamp">${CATALOG.length} ITENS</span></div>
+        <p class="panel-subtitle">Contagem por categoria conforme a listagem pública; isto não é cobertura de teste.</p>
+        <div class="category-list">${categories.map(({ category, count }, index) => `<div class="category-row"><span class="category-index">0${index + 1}</span><span class="category-name">${escapeHtml(category)}</span><div class="category-track"><i style="width:${Math.round((count / Math.max(1, CATALOG.length)) * 100)}%"></i></div><strong>${count.toString().padStart(2, '0')}</strong></div>`).join('')}</div>
+        <button class="panel-link" type="button" data-view="inventory">Abrir inventário completo <span aria-hidden="true">→</span></button>
+      </article>
+
+      <article class="panel panel-coverage">
+        <div class="panel-heading"><div><p class="eyebrow">NÍVEL DE VERIFICAÇÃO</p><h3>${state.source === 'demo' ? 'Cobertura de exemplo' : isMonitor ? 'Cobertura automática' : 'Cobertura declarada'}</h3></div><span class="coverage-mark" aria-hidden="true">◎</span></div>
+        <p class="panel-subtitle">${state.source === 'demo' ? 'Níveis ilustrativos. Não comprovam execução real.' : isMonitor ? 'Nível declarado pelo monitor; presença de iframe e canvas não comprova a regra do jogo.' : 'O JSON nativo pode não declarar o nível; o painel não infere mecânicas.'}</p>
+        <div class="coverage-list">${coverageRows(rows)}</div>
+        <div class="coverage-note"><span class="note-line"></span><span>${state.source === 'demo' ? 'Amostra estática · importação substitui estes estados' : isMonitor ? 'Nível ausente permanece como “Não declarada”' : 'Nível ausente permanece como “Não declarada”'}</span></div>
+      </article>
+
+      <article class="panel panel-attention">
+        <div class="panel-heading"><div><p class="eyebrow">TRIAGEM</p><h3>Itens que pedem atenção</h3></div><span class="attention-count">${issueCount.toString().padStart(2, '0')}</span></div>
+        <p class="panel-subtitle">${state.source === 'demo' ? 'Falhas e retries cenográficos para demonstrar o fluxo.' : isMonitor ? selectedMonitor?.target.kind === 'mock' ? 'Falhas observadas nos cenários mock locais.' : 'Estados down e degraded do último resultado real.' : 'Falhas finais e resultados instáveis associados a simuladores.'}</p>
+        ${isMonitor
+          ? monitorIssues.length
+            ? `<div class="issue-list">${monitorIssues.map((entry, index) => `<div class="issue-row"><span class="issue-index">${(index + 1).toString().padStart(2, '0')}</span><span class="issue-copy"><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(criticalityShort(entry.criticality))}${escapeHtml(entry.coverage)} · ${escapeHtml(entry.route)}</small></span>${statusPill(entry.status)}</div>`).join('')}</div>`
+            : '<div class="empty-state compact-empty"><strong>Nenhuma falha nem instabilidade</strong><span>O resultado exibido não registrou estados down ou degraded.</span></div>'
+          : issueRows.length
+            ? `<div class="issue-list">${issueRows.map((row, index) => `<button type="button" class="issue-row" data-action="detail" data-id="${escapeHtml(row.id)}"><span class="issue-index">${(index + 1).toString().padStart(2, '0')}</span><span class="issue-copy"><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(criticalityShort(row.criticality))}${escapeHtml(row.category)} · ${escapeHtml(row.coverage)}</small></span>${statusPill(row.status)}<span class="issue-arrow" aria-hidden="true">↗</span></button>`).join('')}</div>`
+            : '<div class="empty-state compact-empty"><strong>Nenhuma falha nem instabilidade</strong><span>Consulte os casos e o escopo do arquivo importado.</span></div>'}
+        <button class="panel-link" type="button" data-view="inventory">Investigar simuladores <span aria-hidden="true">→</span></button>
+      </article>
+
+      <article class="panel panel-report">
+        <div class="panel-heading"><div><p class="eyebrow">ORIGEM DOS DADOS</p><h3>${state.source === 'demo' ? 'Cenário de apresentação' : isMonitor ? selectedMonitor?.target.kind === 'mock' ? 'Cenários mock' : 'Execução real' : 'Arquivo carregado'}</h3></div><span class="report-file-icon" aria-hidden="true">{ }</span></div>
+        <p class="panel-subtitle">${state.source === 'demo' ? 'A tela começa com dados simulados e identificados.' : isMonitor ? selectedMonitor?.target.kind === 'mock' ? 'Relatório local de demonstração, sem representar a disponibilidade do site.' : 'Resultado real versionado junto ao painel, sem acesso externo durante o build.' : 'Resultados derivados do relatório fornecido nesta sessão.'}</p>
+        ${reportDetails}
+        ${artifactLinks}
+        ${isMonitor && state.monitorView !== 'mock' && selectedMonitor?.unassigned.length ? `<div class="unassigned-note"><b>${selectedMonitor.unassigned.length} monitor(es) fora do catálogo</b><span>O resultado foi carregado, mas o identificador e o nome não correspondem a um item do inventário.</span></div>` : ''}
+        ${state.source === 'imported' && state.imported?.unassigned.length ? `<div class="unassigned-note"><b>${state.imported.unassigned.length} caso(s) sem correspondência</b><span>Os títulos não foram associados automaticamente a um item do catálogo.</span></div>` : ''}
+        ${isMonitor ? `<button class="panel-link" type="button" data-action="${state.monitorView === 'mock' ? 'use-live' : 'reload-monitor'}">${state.monitorView === 'mock' ? 'Ver execução real' : 'Atualizar execução'} <span aria-hidden="true">→</span></button>` : '<p class="panel-import-note">Use <b>Importar arquivo</b> no topo para carregar um relatório Playwright ou um resultado do monitor.</p>'}
+      </article>
+    </section>
+
+    ${isMonitor ? monitorHistoryMarkup() : ''}
+
+    ${(state.source === 'imported' || isMonitor) && topCases.length ? `<section class="panel cases-panel"><div class="panel-heading"><div><p class="eyebrow">${isMonitor ? 'MONITOR' : 'PLAYWRIGHT'}</p><h3>${isMonitor ? 'Verificações no último resultado' : 'Casos no relatório'}</h3></div><span class="panel-stamp">${fileCases.length} ${isMonitor ? 'VERIFICAÇÃO(ÕES)' : 'CASO(S)'}</span></div><div class="case-list">${topCases.map((item) => `<div class="case-row"><span class="case-mark">${item.status === 'failed' ? '!' : item.status === 'passed' ? '✓' : '·'}</span><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.file || 'Arquivo não declarado')} · ${escapeHtml(item.project || 'projeto não declarado')}</small></div>${statusPill(item.status)}</div>`).join('')}</div></section>` : ''}
+
+    <section class="next-step-band"><div class="next-step-mark">↗</div><div><p class="eyebrow">PRÓXIMO PASSO</p><h3>O alerta aponta a direção. O runbook organiza a investigação.</h3><p>O responsável corrige o componente no sistema de origem; este painel conserva o sinal e orienta a triagem.</p></div><button class="button button-secondary" type="button" data-view="runbooks">Abrir runbooks <span aria-hidden="true">→</span></button></section>`;
+}
+
+function statusChoices(): [string, string][] {
+  return state.source === 'monitor'
+    ? [
+      ['all', 'Todos os estados'], ['up', 'No ar'], ['degraded', 'Degradado'],
+      ['down', 'Fora do ar'], ['unknown', 'Não testado'],
+    ]
+    : [
+      ['all', 'Todos os estados'], ['passed', 'Aprovado'], ['failed', 'Falhou'], ['unstable', 'Instável'],
+      ['skipped', 'Não executado'], ['not-run', 'Sem caso neste arquivo'],
+    ];
+}
+
+function statusOptions(selected: string): string {
+  const options = statusChoices();
+  // Um filtro vindo da URL pode citar estado de outra origem; a opcao extra
+  // mantem o select coerente com o filtro aplicado.
+  if (selected !== 'all' && !options.some(([value]) => value === selected)) {
+    options.push([selected, STATUS[selected]?.label ?? selected]);
+  }
+  return options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${selected === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('');
+}
+
+function normalizeStatusFilter(): void {
+  if (state.status !== 'all' && !statusChoices().some(([value]) => value === state.status)) {
+    state.status = 'all';
+  }
+}
+
+function coverageOptions(selected: string): string {
+  return ([['all', 'Todos os níveis'], ...COVERAGE_LEVELS.map((level) => [level, level])] as [string, string][])
+    .map(([value, label]) => `<option value="${escapeHtml(value)}" ${selected === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('');
+}
+
+function visibleRows(): DashboardRow[] {
+  const query = normalizeText(state.query);
+  return getRows().filter((row) => {
+    const matchesQuery = !query || normalizeText(`${row.name} ${row.category}`).includes(query);
+    return matchesQuery
+      && (state.category === 'all' || row.category === state.category)
+      && (state.status === 'all' || row.status === state.status)
+      && (state.coverage === 'all' || row.coverage === state.coverage);
+  });
+}
+
+function attachmentMarkup(attachment: ReportAttachment): string {
+  const link = safeHttpsUrl(attachment.url) || safeHttpsUrl(attachment.href);
+  const title = escapeHtml(attachment.name || 'Evidência');
+  if (link) return `<a class="evidence-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer"><span class="evidence-icon">↗</span><span><strong>${title}</strong><small>${escapeHtml(new URL(link).hostname)}</small></span></a>`;
+  if (attachment.contentType === 'image/png' && /^(?:monitoracao\/out\/evidences\/|\.\/public\/evidences\/)[A-Za-z0-9._-]+\.png$/.test(attachment.path)) {
+    const localPath = attachment.path.startsWith('./public/') ? attachment.path : `../${attachment.path}`;
+    return `<a class="evidence-image-link" href="${escapeHtml(localPath)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(localPath)}" alt="${title}" loading="lazy"><span>${title} · abrir captura</span></a>`;
+  }
+  if (attachment.path) return `<div class="evidence-file"><span class="evidence-icon">⌁</span><span><strong>${title}</strong><small>Caminho no JSON: ${escapeHtml(attachment.path)} · arquivo não incluído</small></span></div>`;
+  return `<div class="evidence-file"><span class="evidence-icon">·</span><span><strong>${title}</strong><small>Referência sem URL ou caminho utilizável no JSON.</small></span></div>`;
+}
+
+function monitorDetailFacts(row: DashboardRow): string {
+  const iframe = row.iframe;
+  const canvas = row.canvas;
+  const iframeText = !iframe
+    ? 'não avaliado'
+    : iframe.present
+      ? iframe.visible ? 'presente e visível' : 'presente e oculto'
+      : 'ausente';
+  const canvasText = !canvas
+    ? 'não avaliado'
+    : !canvas.inspectable
+      ? 'não inspecionável'
+      : !canvas.present
+        ? 'ausente'
+        : `${canvas.visible ? 'visível' : 'oculto'} · ${canvas.plausible ? 'dimensão plausível' : 'dimensão implausível'}`;
+  const interaction = row.interaction;
+  const interactionText = !interaction
+    ? 'não configurada'
+    : !interaction.executed
+      ? 'não executada'
+      : interaction.responded === null
+        ? 'resposta desconhecida'
+        : interaction.responded
+          ? 'resposta visual detectada'
+          : 'sem mudança visual detectada';
+  return `<div class="monitor-facts">
+    <div><span>HTTP</span><strong>${escapeHtml(row.httpStatus ?? '—')}</strong></div>
+    <div><span>IFRAME</span><strong>${escapeHtml(iframeText)}</strong></div>
+    <div><span>CANVAS</span><strong>${escapeHtml(canvasText)}</strong></div>
+    <div><span>INTERAÇÃO</span><strong>${escapeHtml(interactionText)}</strong></div>
+    <div><span>MONITOR</span><strong>${row.tested ? 'Executado' : 'Não testado'}</strong></div>
+  </div>`;
+}
+
+function simulatorDetail(row: DashboardRow): string {
+  const route = approvedGameUrl(row.route);
+  const routeValue = route || (row.route ? 'Rota anotada, mas domínio/protocolo não permitido para prévia' : 'Não mapeada no inventário disponível');
+  const titleValue = row.frameTitle || 'Título do iframe não declarado';
+  const cases = row.cases ?? [];
+  const evidence = row.evidence ?? [];
+  const preview = state.preview && route
+    ? `<div class="iframe-wrap"><div class="iframe-toolbar"><span><i class="live-dot"></i> PRÉVIA SOLICITADA PELO USUÁRIO</span><button type="button" data-action="close-preview">Fechar</button></div><iframe src="${escapeHtml(route)}" title="${escapeHtml(titleValue === 'Título do iframe não declarado' ? row.name : titleValue)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock" allow="fullscreen; gamepad" referrerpolicy="no-referrer"></iframe><p class="iframe-caption">Conteúdo externo em outra origem. A presença do frame não comprova renderização nem funcionamento das regras do jogo.</p></div>`
+    : '';
+  const caseCards = cases.length
+    ? `<div class="detail-cases">${cases.map((item) => `<article class="detail-case"><div class="detail-case-top"><strong>${escapeHtml(item.title)}</strong>${statusPill(item.status)}</div><div class="detail-case-meta"><span>${escapeHtml(item.file || 'Arquivo não declarado')}</span><span>${escapeHtml(item.project || 'projeto não declarado')}</span><span>${durationLabel(item.duration)}</span><span>Cobertura: ${escapeHtml(item.coverage)}</span></div>${item.error ? `<p class="case-error">${escapeHtml(errorText(item.error))}</p>` : ''}${item.attachments?.length ? `<div class="evidence-list">${item.attachments.map(attachmentMarkup).join('')}</div>` : evidence.length ? '<p class="missing-evidence-note">A captura está associada à execução abaixo.</p>' : '<p class="missing-evidence-note">Nenhum anexo de screenshot, trace ou vídeo veio neste caso do JSON.</p>'}</article>`).join('')}</div>`
+    : `<div class="empty-state detail-empty"><strong>${state.source === 'demo' ? 'Nenhuma evidência real nesta demonstração' : 'Nenhum caso associado a este simulador'}</strong><span>${state.source === 'demo' ? 'Importe o JSON do workflow para ver resultados e anexos reais.' : 'Confirme o título do teste e a anotação de cobertura no relatório.'}</span></div>`;
+
+  return `<section class="detail-panel" id="simulator-detail">
+    <div class="detail-header"><div><p class="eyebrow">FICHA DO SIMULADOR</p><h3>${escapeHtml(row.name)}</h3><p>${escapeHtml(row.category)} <span>·</span> ${escapeHtml(row.format)}</p></div><div class="detail-header-actions"><div class="detail-status">${statusPill(row.status)}${criticalityChip(row.criticality)}</div><button class="icon-button" type="button" data-action="close-detail" aria-label="Fechar detalhes">×</button></div></div>
+    ${state.source === 'demo' ? '<div class="demo-detail-note"><b>DEMONSTRAÇÃO</b> Os estados abaixo são exemplos. Nenhuma falha real foi observada.</div>' : ''}
+    ${state.source === 'monitor' ? '<div class="demo-detail-note monitor-detail-note"><b>MONITOR AUTOMÁTICO</b> Presença, visibilidade e dimensões não provam a lógica interna do jogo.</div>' : ''}
+    ${state.source === 'monitor' ? monitorDetailFacts(row) : ''}
+    <div class="detail-facts">
+      <div><span>RESULTADO</span><strong>${statusLabel(row.status)}</strong></div><div><span>NÍVEL DECLARADO</span><strong>${escapeHtml(row.coverage)}</strong></div><div><span>DURAÇÃO</span><strong>${durationLabel(row.duration)}</strong></div><div><span>EXECUÇÃO</span><strong>${escapeHtml(dateLabel(row.lastRun))}</strong></div>
+    </div>
+    <div class="detail-split">
+      <div class="detail-block"><p class="eyebrow">ROTA / PÁGINA DO JOGO</p><div class="route-box"><code>${escapeHtml(routeValue)}</code>${route ? `<div class="route-actions"><a href="${escapeHtml(route)}" target="_blank" rel="noopener noreferrer">Abrir rota <span aria-hidden="true">↗</span></a><button type="button" data-action="copy-route" data-route="${escapeHtml(route)}">Copiar URL</button></div>` : '<small>Rota ainda não mapeada; o endereço não foi inferido.</small>'}</div></div>
+      <div class="detail-block"><p class="eyebrow">IFRAME</p><div class="frame-facts"><span class="frame-indicator"><i></i></span><div><strong>${escapeHtml(titleValue)}</strong><small>${route ? 'Rota conhecida; teste real depende de relatório importado.' : 'Título e src dependem do workflow ou de mapeamento autorizado.'}</small></div></div>${route ? `<button class="frame-load-button" type="button" data-action="preview">${state.preview ? 'Recarregar prévia' : 'Carregar prévia em iframe'} <span aria-hidden="true">↗</span></button>` : ''}</div>
+    </div>
+    ${preview}
+    <div class="detail-block detail-evidence"><div class="evidence-heading"><div><p class="eyebrow">EVIDÊNCIAS E CASOS</p><h4>${cases.length ? `${cases.length} caso(s) associado(s)` : 'Histórico disponível'}</h4></div><span class="panel-stamp">${evidence.length} REFERÊNCIA(S)</span></div>${row.error ? `<div class="detail-error"><span>!</span><p><strong>${state.source === 'demo' ? 'Erro de exemplo' : 'Erro registrado'}</strong>${escapeHtml(errorText(row.error))}</p></div>` : ''}${caseCards}${evidence.length ? `<div class="evidence-list monitor-run-evidence">${evidence.map(attachmentMarkup).join('')}</div>` : ''}</div>
+  </section>`;
+}
+
+function sourceFooterLabel(): string {
+  if (state.source === 'monitor') return state.monitorView === 'mock' ? 'CENÁRIOS MOCK' : state.monitorView === 'imported' ? 'JSON DE MONITOR IMPORTADO' : 'EXECUÇÃO AUTOMÁTICA';
+  if (state.source === 'imported') return 'JSON IMPORTADO';
+  return 'DADOS DE AMOSTRA';
+}
+
+function renderInventory(): string {
+  const rows = visibleRows();
+  const selected = state.selectedId ? getRows().find((row) => row.id === state.selectedId) ?? null : null;
+  const categoryOptions = ([['all', 'Todas as categorias'], ...CATEGORIES.map((category) => [category, category])] as [string, string][])
+    .map(([value, label]) => `<option value="${escapeHtml(value)}" ${state.category === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('');
+  return `<section class="inventory-panel panel">
+    <div class="inventory-heading"><div><p class="eyebrow">CATÁLOGO PÚBLICO</p><h3>Inventário de simuladores</h3><p>${state.source === 'monitor' ? `Os ${CATALOG.length} títulos aparecem mesmo sem monitoramento; “não testado” não significa aprovação.` : `Os ${CATALOG.length} títulos aparecem mesmo sem relatório; “sem caso” não significa falha nem aprovação.`}</p></div><span class="inventory-count"><b>${rows.length.toString().padStart(2, '0')}</b><small>itens</small></span></div>
+    <div class="filters-row">
+      <label class="search-field"><span class="search-icon" aria-hidden="true">⌕</span><span class="visually-hidden">Pesquisar simulador</span><input id="search-filter" type="search" placeholder="Buscar pelo nome…" value="${escapeHtml(state.query)}" autocomplete="off" /></label>
+      <label class="select-field"><span class="visually-hidden">Filtrar por categoria</span><select id="category-filter">${categoryOptions}</select></label>
+      <label class="select-field"><span class="visually-hidden">Filtrar por estado</span><select id="status-filter">${statusOptions(state.status)}</select></label>
+      <label class="select-field"><span class="visually-hidden">Filtrar por nível de cobertura</span><select id="coverage-filter">${coverageOptions(state.coverage)}</select></label>
+    </div>
+    <div class="table-wrap"><table class="inventory-table"><thead><tr><th>SIMULADOR</th><th>CATEGORIA</th><th>NÍVEL</th><th>ÚLTIMO REGISTRO</th><th>ESTADO</th><th><span class="visually-hidden">Ação</span></th></tr></thead><tbody>${rows.length ? rows.map((row, index) => `<tr><td data-label="SIMULADOR"><div class="game-cell"><span class="row-index">${(index + 1).toString().padStart(2, '0')}</span><span class="game-cell-copy"><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.format)}${row.route ? ' · rota conhecida' : ' · rota a mapear'}</small></span></div></td><td data-label="CATEGORIA"><div class="category-cell"><span class="category-chip">${escapeHtml(row.category)}</span>${criticalityChip(row.criticality)}</div></td><td data-label="NÍVEL"><span class="coverage-label-chip">${escapeHtml(row.coverage)}</span></td><td data-label="ÚLTIMO REGISTRO"><span class="last-run">${escapeHtml(dateLabel(row.lastRun))}</span></td><td data-label="ESTADO">${statusPill(row.status)}</td><td data-label="AÇÃO"><button class="row-action" type="button" data-action="detail" data-id="${escapeHtml(row.id)}" aria-label="Abrir detalhes de ${escapeHtml(row.name)}">Detalhes <span aria-hidden="true">↗</span></button></td></tr>`).join('') : '<tr><td colspan="6"><div class="empty-state table-empty"><strong>Nenhum simulador corresponde aos filtros</strong><span>Altere a busca ou remova um filtro.</span></div></td></tr>'}</tbody></table></div>
+    <div class="table-footer"><span>Fonte do inventário: catálogo público do SimuWatch · todos os estados vêm do modo selecionado</span><span>${sourceFooterLabel()}</span></div>
+  </section>${selected ? simulatorDetail(selected) : '<section class="detail-placeholder"><div class="placeholder-glyph">↗</div><div><strong>Escolha um simulador para investigar</strong><span>Veja rota, metadados do iframe, casos e evidências disponíveis.</span></div></section>'}`;
+}
+
+function renderRunbooks(): string {
+  const selected = RUNBOOKS.find((item) => item.id === state.runbookId) ?? RUNBOOKS[0];
+  return `<section class="runbook-intro"><div><p class="eyebrow">OPERAÇÃO SEM ACESSO AO CÓDIGO</p><h2>Da falha observada à próxima ação.</h2><p>O repositório da equipe guarda testes, evidências e instruções. Quem mantém o site recebe informação para atuar no sistema de origem.</p></div><div class="runbook-boundary"><span class="boundary-mark">i</span><p><strong>Limite da solução</strong>Monitoramento público não prova qual alteração causou a falha e não corrige nem bloqueia o deploy do site.</p></div></section>
+    <section class="runbook-layout"><nav class="runbook-nav" aria-label="Escolha de runbook"><p class="eyebrow">GUIAS DE TRIAGEM</p>${RUNBOOKS.map((item) => `<button type="button" class="runbook-tab ${selected.id === item.id ? 'is-selected' : ''}" data-action="runbook" data-id="${item.id}" aria-current="${selected.id === item.id ? 'page' : 'false'}"><span>${item.number}</span><strong>${escapeHtml(item.title)}</strong><i aria-hidden="true">→</i></button>`).join('')}<div class="runbook-nav-note"><strong>Baixa carga · anônimo</strong><span>Sem login, gravação de progresso ou DAST ativo sem autorização.</span></div></nav>
+      <article class="runbook-content"><div class="runbook-content-head"><div><p class="eyebrow">RUNBOOK ${selected.number} / 05</p><h3>${escapeHtml(selected.title)}</h3><p>${escapeHtml(selected.summary)}</p></div><span class="runbook-number">${selected.number}</span></div>
+        <div class="signal-box"><span class="signal-mark">!</span><div><strong>SINAL DE ENTRADA</strong><p>${escapeHtml(selected.signal)}</p></div></div>
+        <div class="runbook-section"><p class="eyebrow">SEQUÊNCIA DE VERIFICAÇÃO</p><ol class="check-list">${selected.checks.map((check, index) => `<li><span>${(index + 1).toString().padStart(2, '0')}</span><p>${escapeHtml(check)}</p></li>`).join('')}</ol></div>
+        <div class="runbook-bottom-grid"><div class="evidence-box"><p class="eyebrow">EVIDÊNCIA ÚTIL</p><p>${escapeHtml(selected.evidence)}</p></div><div class="handoff-box"><p class="eyebrow">ENCAMINHAMENTO</p><p>${escapeHtml(selected.handoff)}</p></div></div>
+      </article>
+    </section>`;
+}
+
+function renderGuide(): string {
+  return `<section class="guide-hero">
+      <div class="guide-hero-copy">
+        <p class="eyebrow">GUIA DE USO</p>
+        <h2>O painel mostra sinais públicos. A decisão continua humana.</h2>
+        <p>O SimuWatch acompanha ${CATALOG.length} simuladores educacionais por fora, sem acesso ao código do site. Ele não corrige o jogo: mostra o que um visitante conseguiria observar e ajuda a direcionar a investigação.</p>
+      </div>
+      <div class="guide-hero-card">
+        <span class="guide-card-label">LEITURA RÁPIDA</span>
+        <ol>
+          <li><b>Veja a origem</b><span>Real, mock ou arquivo importado.</span></li>
+          <li><b>Leia o estado</b><span>No ar, degradado, fora do ar ou não testado.</span></li>
+          <li><b>Abra a evidência</b><span>Detalhe, captura e runbook de triagem.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="guide-steps" aria-label="Primeiros passos">
+      <article class="guide-step"><span>01</span><h3>Confira a origem</h3><p>O aviso colorido acima dos cards informa se os dados são de uma execução real, de cenários mock ou de um arquivo carregado nesta sessão.</p></article>
+      <article class="guide-step"><span>02</span><h3>Leia o estado</h3><p>Os cards e o inventário mostram o último sinal observado. Um estado desconhecido nunca significa aprovação: significa que o simulador ainda não foi testado.</p></article>
+      <article class="guide-step"><span>03</span><h3>Investigue o detalhe</h3><p>Abra um simulador para ver rota, iframe, canvas, checks, screenshot e os casos associados. Use os runbooks para transformar o sinal em próxima ação.</p></article>
+    </section>
+
+    <section class="guide-section">
+      <div class="guide-section-head"><p class="eyebrow">ORIGENS DOS DADOS</p><h3>Quatro formas de olhar o mesmo catálogo.</h3><p>Cada origem responde a uma pergunta diferente. Confira o rótulo antes de concluir qualquer coisa sobre o site.</p></div>
+      <div class="guide-source-grid">
+        <article class="guide-source-card"><span class="guide-card-label">AUTOMÁTICO</span><h4>Execução real</h4><p>Último resultado publicado pelo monitor. Traz HTTP, iframe, canvas, interação e capturas dos simuladores verificados.</p><small>Use para acompanhar a saúde atual do catálogo.</small></article>
+        <article class="guide-source-card"><span class="guide-card-label">DEMONSTRAÇÃO</span><h4>Cenários mock</h4><p>Execuções sintéticas feitas para mostrar estados de falha, como canvas ausente, erro de console e HTTP fora do ar.</p><small>Use para apresentar o fluxo, nunca como disponibilidade real.</small></article>
+        <article class="guide-source-card"><span class="guide-card-label">IMPORTADO</span><h4>Relatório Playwright</h4><p>Arquivo bruto da suíte de testes. Agrupa casos por simulador e mostra status, cobertura declarada e anexos.</p><small>Use para revisar evidências de teste e falhas da automação.</small></article>
+        <article class="guide-source-card"><span class="guide-card-label">IMPORTADO</span><h4>Resultado do monitor</h4><p>JSON normalizado do SimuWatch. Traz o resumo operacional, os checks e as evidências da execução sem precisar rodar o monitor.</p><small>Use para analisar um resultado específico ou um histórico.</small></article>
+      </div>
+    </section>
+
+    <section class="guide-section">
+      <div class="guide-section-head"><p class="eyebrow">LEITURA DE ESTADO</p><h3>O que cada status significa.</h3><p>O status resume os sinais observáveis. Ele não substitui a análise da causa nem garante a regra interna do jogo.</p></div>
+      <div class="guide-status-grid">
+        <div class="guide-status-row">${statusPill('up')}<p><b>No ar.</b> A página respondeu e os sinais esperados foram encontrados.</p></div>
+        <div class="guide-status-row">${statusPill('degraded')}<p><b>Degradado.</b> A página carregou, mas algum sinal ficou incompleto ou instável.</p></div>
+        <div class="guide-status-row">${statusPill('down')}<p><b>Fora do ar.</b> A verificação encontrou uma falha que impede o uso esperado.</p></div>
+        <div class="guide-status-row">${statusPill('unknown')}<p><b>Não testado.</b> Não houve verificação. Permanece pendente, nunca aprovado.</p></div>
+      </div>
+    </section>
+
+    <section class="guide-two-col">
+      <article class="guide-section guide-limits">
+        <div class="guide-section-head"><p class="eyebrow">LIMITES</p><h3>O que a plataforma não faz.</h3></div>
+        <ul class="guide-list">
+          <li>Não acessa o código-fonte, o banco ou o servidor do site.</li>
+          <li>Não prova a regra do jogo; trabalha com sinais públicos observáveis.</li>
+          <li>Não aprova simulador sem teste. O estado desconhecido continua pendente.</li>
+          <li>Não envia dados de estudantes, credenciais ou informações pessoais.</li>
+        </ul>
+      </article>
+      <article class="guide-section guide-import">
+        <div class="guide-section-head"><p class="eyebrow">IMPORTAÇÃO</p><h3>Um arquivo, dois formatos.</h3></div>
+        <p>O painel identifica o formato automaticamente:</p>
+        <ul class="guide-list">
+          <li><b>Relatório Playwright:</b> casos, falhas e anexos da suíte de testes.</li>
+          <li><b>Resultado do monitor:</b> status, HTTP, iframe, canvas e screenshot.</li>
+        </ul>
+        <p class="guide-note">A leitura é local e vale só para a sessão. Recarregar a página volta à fonte publicada.</p>
+      </article>
+    </section>
+
+    <section class="guide-next">
+      <div><p class="eyebrow">PRÓXIMO PASSO</p><h3>Comece pela visão geral ou vá direto ao inventário.</h3></div>
+      <div class="guide-next-actions">
+        <button class="button button-primary" type="button" data-view="overview">Abrir visão geral</button>
+        <button class="button button-secondary" type="button" data-view="inventory">Explorar inventário</button>
+        <button class="button button-secondary" type="button" data-view="runbooks">Ver runbooks</button>
+      </div>
+    </section>`;
+}
+
+function render(): void {
+  navButtons.forEach((button) => {
+    const active = button.dataset.view === state.view;
+    button.classList.toggle('is-active', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  const body = state.view === 'overview'
+    ? renderOverview()
+    : state.view === 'inventory'
+      ? renderInventory()
+      : state.view === 'guide'
+        ? renderGuide()
+        : renderRunbooks();
+  app.innerHTML = `<div class="page-wrap">${pageHeading()}${body}</div>`;
+  writeFiltersToUrl();
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+function notify(message: string, tone: 'success' | 'error' = 'success'): void {
+  toast.textContent = message;
+  toast.className = `toast is-visible toast-${tone}`;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.className = 'toast'; }, 4200);
+}
+
+async function importFile(file: File | undefined): Promise<void> {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
+    notify('Selecione um relatório Playwright ou resultado normalizado .json.', 'error');
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    notify('O arquivo excede o limite local de 10 MB.', 'error');
+    return;
+  }
+  try {
+    const json: unknown = JSON.parse(await file.text());
+    if (validateMonitorPayload(json).ok) {
+      const adapted = adaptMonitorResult(json, CATALOG);
+      adapted.metadata.fileName = file.name;
+      state.imported = adapted;
+      state.source = 'monitor';
+      state.monitorView = 'imported';
+      notify(`Resultado normalizado importado nesta sessão: ${file.name}`);
+    } else {
+      const parsed = parsePlaywrightReport(json, CATALOG);
+      parsed.metadata.fileName = file.name;
+      state.imported = parsed;
+      state.source = 'imported';
+      state.monitorView = 'imported';
+      notify(`Relatório Playwright importado nesta sessão: ${file.name}`);
+    }
+    state.selectedId = null;
+    state.preview = false;
+    state.status = 'all';
+    render();
+  } catch (error) {
+    notify(error instanceof SyntaxError ? 'O JSON não pôde ser lido. Confira a sintaxe do arquivo.' : errorText(error), 'error');
+  } finally {
+    fileInput.value = '';
+  }
+}
+
+function viewFrom(target: HTMLElement | null): boolean {
+  const view = target?.dataset?.view as ViewName | undefined;
+  if (!view || !(view in TITLES)) return false;
+  state.view = view;
+  render();
+  document.querySelector('#main-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return true;
+}
+
+document.body.addEventListener('click', async (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const viewTarget = target.closest<HTMLElement>('[data-view]');
+  if (viewTarget && viewFrom(viewTarget)) return;
+
+  const actionTarget = target.closest<HTMLElement>('[data-action]');
+  if (!actionTarget) return;
+  const { action, id } = actionTarget.dataset;
+
+  if (action === 'open-import') {
+    fileInput.click();
+  } else if (action === 'reload-monitor') {
+    await loadMonitorData({ manual: true });
+  } else if (action === 'use-live' || action === 'use-monitor') {
+    if (!state.monitor) {
+      notify('Nenhuma execução real válida está carregada.', 'error');
+    } else {
+      state.imported = state.monitor;
+      state.source = 'monitor';
+      state.monitorView = 'automatic';
+      state.selectedId = null;
+      state.preview = false;
+      state.status = 'all';
+      render();
+      notify('Execução real mais recente exibida.');
+    }
+  } else if (action === 'use-mock') {
+    await loadDemoScenarios();
+  } else if (action === 'reset-demo') {
+    state.imported = null;
+    state.source = 'demo';
+    state.monitorView = 'automatic';
+    state.selectedId = null;
+    state.preview = false;
+    state.status = 'all';
+    render();
+    notify('Demonstração restaurada; nenhum relatório foi salvo.');
+  } else if (action === 'detail') {
+    state.view = 'inventory';
+    state.selectedId = id ?? null;
+    state.preview = false;
+    render();
+    document.querySelector('#simulator-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (action === 'close-detail') {
+    state.selectedId = null;
+    state.preview = false;
+    render();
+  } else if (action === 'preview') {
+    state.preview = !state.preview;
+    render();
+  } else if (action === 'close-preview') {
+    state.preview = false;
+    render();
+  } else if (action === 'runbook') {
+    state.runbookId = id ?? state.runbookId;
+    render();
+  } else if (action === 'copy-route') {
+    const route = actionTarget.dataset.route ?? '';
+    try {
+      await navigator.clipboard.writeText(route);
+      notify('URL copiada.');
+    } catch {
+      notify('Não foi possível copiar automaticamente. Selecione a URL exibida.', 'error');
+    }
+  }
+});
+
+fileInput.addEventListener('change', () => importFile(fileInput.files?.[0]));
+
+app.addEventListener('input', (event) => {
+  const target = event.target as HTMLInputElement;
+  if (!target || target.id !== 'search-filter') return;
+  const cursor = target.selectionStart;
+  state.query = target.value;
+  render();
+  const replacement = document.querySelector<HTMLInputElement>('#search-filter');
+  replacement?.focus();
+  if (cursor !== null && replacement) replacement.setSelectionRange(cursor, cursor);
+});
+
+app.addEventListener('change', (event) => {
+  const target = event.target as HTMLSelectElement | null;
+  if (!target) return;
+  if (target.id === 'category-filter') state.category = target.value;
+  if (target.id === 'status-filter') state.status = target.value;
+  if (target.id === 'coverage-filter') state.coverage = target.value;
+  if (['category-filter', 'status-filter', 'coverage-filter'].includes(target.id)) render();
+});
+
+app.addEventListener('dragover', (event) => {
+  const dragEvent = event as DragEvent;
+  if (!dragEvent.dataTransfer?.types.includes('Files')) return;
+  dragEvent.preventDefault();
+  dragEvent.dataTransfer.dropEffect = 'copy';
+  const target = dragEvent.target instanceof Element ? dragEvent.target : null;
+  target?.closest('.source-banner')?.classList.add('is-drop-target');
+});
+
+app.addEventListener('dragleave', (event) => {
+  const dragEvent = event as DragEvent;
+  const target = dragEvent.target instanceof Element ? dragEvent.target : null;
+  const banner = target?.closest('.source-banner');
+  if (!banner) return;
+  const related = dragEvent.relatedTarget as Node | null;
+  if (related && banner.contains(related)) return;
+  banner.classList.remove('is-drop-target');
+});
+
+app.addEventListener('drop', (event) => {
+  const dragEvent = event as DragEvent;
+  const files = dragEvent.dataTransfer?.files;
+  if (!files?.length) return;
+  dragEvent.preventDefault();
+  app.querySelector('.source-banner')?.classList.remove('is-drop-target');
+  importFile(files[0]);
+});
+
+async function fetchDashboardJson(relativePath: string, name: string): Promise<unknown> {
+  let response: Response;
+  try {
+    const url = new URL(`${relativePath}?t=${Date.now()}`, document.baseURI);
+    response = await fetch(url, { cache: 'no-store', headers: { 'cache-control': 'no-cache' } });
+  } catch {
+    throw new Error(`Falha de rede ao carregar ${name}.`);
+  }
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status} ao carregar ${name}.`) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+  const raw = await response.text();
+  if (raw.length > MAX_MONITOR_BYTES) throw new Error(`${name} excede o limite de 5 MB.`);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(`JSON inválido em ${name}.`);
+  }
+}
+
+function fetchMonitorJson(name: string): Promise<unknown> {
+  return fetchDashboardJson(`${MONITOR_DATA_BASE}${name}`, name);
+}
+
+async function loadDemoScenarios(): Promise<void> {
+  if (!state.demoScenarios) {
+    try {
+      const payload = await fetchDashboardJson(DEMO_SCENARIOS_PATH, 'demo-scenarios.json');
+      const validation = validateMonitorPayload(payload);
+      if (!validation.ok || !('target' in (payload as object)) || (payload as any).target?.kind !== 'mock') {
+        throw new Error(`demo-scenarios.json inválido: ${validation.errors.slice(0, 3).join('; ') || 'o alvo não é mock local.'}`);
+      }
+      state.demoScenarios = adaptMonitorResult(payload, CATALOG);
+      state.demoScenarios.metadata.fileName = 'demo-scenarios.json';
+    } catch (error) {
+      notify(`Não foi possível carregar os cenários mock: ${errorText(error)}`, 'error');
+      return;
+    }
+  }
+
+  state.imported = state.demoScenarios;
+  state.source = 'monitor';
+  state.monitorView = 'mock';
+  state.selectedId = null;
+  state.preview = false;
+  state.status = 'all';
+  render();
+  notify('Cenários mock carregados. Eles não representam disponibilidade real.');
+}
+
+let monitorLoadToken = 0;
+interface MonitorLoadOptions {
+  manual?: boolean;
+  // A recarga automatica preserva filtros, detalhe aberto e preview: ela nao
+  // deve interromper o que o usuario esta inspecionando.
+  auto?: boolean;
+}
+async function loadMonitorData({ manual = false, auto = false }: MonitorLoadOptions = {}): Promise<void> {
+  const token = ++monitorLoadToken;
+  state.monitorState = 'loading';
+  state.monitorError = null;
+  if (manual) render();
+
+  const packagedOutcome = await Promise.allSettled([
+    fetchDashboardJson(LIVE_REPORT_PATH, 'live-report.json'),
+  ]);
+  if (token !== monitorLoadToken) return;
+
+  if (packagedOutcome[0].status === 'fulfilled') {
+    const packagedPayload = packagedOutcome[0].value;
+    const validation = validateMonitorPayload(packagedPayload);
+    if (validation.ok && (packagedPayload as any).target?.kind === 'live') {
+      try {
+        const adapted = adaptMonitorResult(packagedPayload, CATALOG);
+        state.monitor = adapted;
+        state.monitorOrigin = 'packaged';
+        state.monitorIndex = null;
+        state.monitorState = 'ready';
+        state.monitorError = null;
+        state.monitorStale = isMonitorStale(adapted.generatedAt);
+        state.monitorLoadedAt = new Date().toISOString();
+        if (state.source === 'demo' || (state.source === 'monitor' && state.monitorView === 'automatic')) {
+          state.imported = adapted;
+          state.source = 'monitor';
+          state.monitorView = 'automatic';
+          if (!auto) {
+            state.selectedId = null;
+            state.preview = false;
+          }
+          normalizeStatusFilter();
+        }
+        render();
+        if (manual) notify(state.monitorStale?.stale ? 'Execução carregada, mas está desatualizada.' : 'Execução real carregada.');
+        return;
+      } catch (error) {
+        state.monitorError = errorText(error);
+      }
+    }
+  }
+
+  const [latestOutcome, indexOutcome] = await Promise.allSettled([
+    fetchMonitorJson('latest.json'),
+    fetchMonitorJson('index.json'),
+  ]);
+  if (token !== monitorLoadToken) return;
+
+  state.monitorIndex = null;
+  if (indexOutcome.status === 'fulfilled') {
+    const validation = validateMonitorIndex(indexOutcome.value);
+    if (validation.ok) state.monitorIndex = indexOutcome.value as MonitorIndex;
+  }
+
+  if (latestOutcome.status === 'rejected') {
+    const error = latestOutcome.reason as { status?: number } | undefined;
+    state.monitorState = error?.status === 404 ? 'missing' : 'error';
+    state.monitorError = error?.status === 404
+      ? 'Nenhum latest.json publicado. O painel permanece demonstrativo até o workflow gerar dados.'
+      : errorText(error);
+    render();
+    if (manual) notify(state.monitorError, 'error');
+    return;
+  }
+
+  const validation = validateMonitorPayload(latestOutcome.value);
+  if (!validation.ok) {
+    state.monitorState = 'invalid';
+    state.monitorError = `O latest.json não segue o contrato: ${validation.errors.slice(0, 3).join('; ')}`;
+    render();
+    if (manual) notify('O arquivo de monitoramento é inválido.', 'error');
+    return;
+  }
+
+  try {
+    const adapted = adaptMonitorResult(latestOutcome.value, CATALOG);
+    state.monitor = adapted;
+    state.monitorOrigin = 'published';
+    state.monitorState = 'ready';
+    state.monitorStale = isMonitorStale(adapted.generatedAt);
+    state.monitorLoadedAt = new Date().toISOString();
+    if (state.source === 'monitor' && state.monitorView === 'automatic') {
+      state.imported = adapted;
+    } else if (state.source === 'demo') {
+      state.imported = adapted;
+      state.source = 'monitor';
+      state.monitorView = 'automatic';
+      state.selectedId = null;
+      state.preview = false;
+      normalizeStatusFilter();
+    }
+    render();
+    if (manual) {
+      notify(state.monitorStale?.stale ? 'Monitoramento atualizado, mas o resultado está desatualizado.' : 'Monitoramento atualizado.');
+    }
+  } catch (error) {
+    state.monitorState = 'invalid';
+    state.monitorError = errorText(error);
+    render();
+    if (manual) notify('Não foi possível adaptar o monitoramento.', 'error');
+  }
+}
+
+const MONITOR_REFRESH_MS = 5 * 60_000;
+
+async function autoRefreshMonitor(): Promise<void> {
+  const previous = {
+    monitorState: state.monitorState,
+    monitorError: state.monitorError,
+    monitorIndex: state.monitorIndex,
+  };
+  await loadMonitorData({ auto: true });
+  if (state.monitorState !== 'ready') {
+    // Falha transitoria nao apaga o ultimo resultado bom ja exibido.
+    state.monitorState = previous.monitorState;
+    state.monitorError = previous.monitorError;
+    state.monitorIndex = previous.monitorIndex;
+    render();
+  }
+}
+
+function startMonitorAutoRefresh(): void {
+  window.setInterval(() => {
+    if (document.hidden) return;
+    if (state.monitorState !== 'ready' || state.source !== 'monitor' || state.monitorView !== 'automatic') return;
+    void autoRefreshMonitor();
+  }, MONITOR_REFRESH_MS);
+}
+
+function readFiltersFromUrl(): void {
+  const params = new URLSearchParams(window.location.search);
+  const query = params.get('q');
+  if (query) state.query = query.slice(0, 200);
+  const category = params.get('category');
+  if (category && (category === 'all' || CATEGORIES.includes(category))) state.category = category;
+  const status = params.get('status');
+  if (status && (status === 'all' || Object.hasOwn(STATUS, status))) state.status = status;
+  const coverage = params.get('coverage');
+  if (coverage && (coverage === 'all' || COVERAGE_LEVELS.includes(coverage))) state.coverage = coverage;
+}
+
+function writeFiltersToUrl(): void {
+  const params = new URLSearchParams(window.location.search);
+  const sync = (key: string, value: string, fallback: string): void => {
+    if (value && value !== fallback) params.set(key, value);
+    else params.delete(key);
+  };
+  sync('q', state.query, '');
+  sync('category', state.category, 'all');
+  sync('status', state.status, 'all');
+  sync('coverage', state.coverage, 'all');
+  const search = params.toString();
+  const next = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (next === current) return;
+  try {
+    // replaceState evita empilhar uma entrada de historico por tecla digitada.
+    window.history.replaceState(null, '', next);
+  } catch {
+    // Contextos sem historico navegavel (por exemplo file://) seguem sem URL.
+  }
+}
+
+readFiltersFromUrl();
+render();
+void loadMonitorData();
+startMonitorAutoRefresh();

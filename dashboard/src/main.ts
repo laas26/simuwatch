@@ -546,7 +546,7 @@ function renderOverview(): string {
         <div class="hero-center"><span class="hero-center-label">CATÁLOGO</span><strong>${CATALOG.length}</strong><span>simuladores</span></div>
         <span class="orbit-tag tag-one">${CATEGORIES.length} categorias</span><span class="orbit-tag tag-two">público</span><span class="orbit-tag tag-three">sem código</span>
       </div>
-      <div class="hero-bottom"><span><i class="tiny-square"></i> OBSERVAÇÃO PÚBLICA</span><span>Sem acesso ao repositório de publicação</span><span class="hero-index">01 <b>/</b> 03</span></div>
+      <div class="hero-bottom"><span><i class="tiny-square"></i> OBSERVAÇÃO PÚBLICA</span><span>Sem acesso ao repositório de publicação</span></div>
     </section>
 
     ${isMonitor ? monitorExecutionGallery() : ''}

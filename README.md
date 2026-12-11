@@ -1,12 +1,8 @@
 # SimuWatch
 
-[![Painel ao Vivo](https://img.shields.io/badge/Painel-ao%20vivo-2f795f?style=flat)](https://laas26.github.io/simuwatch/#inicio)
-[![CI](https://img.shields.io/github/actions/workflow/status/laas26/simuwatch/synthetic-monitor.yml?branch=develop&style=flat&label=CI)](https://github.com/laas26/simuwatch/actions/workflows/synthetic-monitor.yml)
-![Versão](https://img.shields.io/badge/Vers%C3%A3o-1.0.0-425466?style=flat)
-![Visual Testing](https://img.shields.io/badge/Visual%20Testing-Playwright-2f795f?style=flat)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat)
-![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat)
-![JSON Schema](https://img.shields.io/badge/JSON%20Schema-Draft%202020-805ad5?style=flat)
+[![Painel ao Vivo](https://shields.io)](https://github.io)
+[![CI](https://shields.io)](https://github.com)
+![Versão](https://shields.io)
 
 > **SimuWatch** é um projeto independente. Logotipo, nome e aplicações pertencem ao próprio projeto; qualquer cópia, fork ou derivação não implica parceria ou afiliação.
 
@@ -128,13 +124,12 @@ Para testar os modos de fixture do painel, use `dashboard:serve:fixtures`, que a
 
 ## Tecnologias
 
-| Área | Tecnologias |
-| --- | --- |
-| Navegação e coleta | Playwright, Chromium, Node.js |
-| Implementação | TypeScript |
-| Contratos e validação | JSON Schema Draft 2020-12, Ajv |
-| Painel | HTML, CSS e TypeScript estáticos |
-| Automação | GitHub Actions |
+![Playwright](https://shields.io)
+![TypeScript](https://shields.io)
+![Node.js](https://shields.io)
+![JSON Schema](https://shields.io)
+![HTML5](https://shields.io)
+![GitHub Actions](https://shields.io)
 
 ## Estrutura e Documentação
 

@@ -177,3 +177,7 @@ Para testar os modos de fixture do painel, use `dashboard:serve:fixtures`, que a
 **SimuWatch** · Observabilidade sintética de simuladores
 
 </div>
+
+## Contribuição
+
+Leia o [Guia de Contribuição](CONTRIBUTING.md) antes de criar branches, commits ou Pull Requests.

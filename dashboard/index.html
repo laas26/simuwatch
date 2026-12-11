@@ -38,7 +38,7 @@
           <strong>2 simuladores</strong>
           <span>2 categorias públicas</span>
           <div class="scope-rule"></div>
-          <p>Somente leitura<br />Sem token do GitHub<br />Sem dados de estudantes</p>
+          <p>Somente leitura<br />Sem token do GitHub<br />Sem dados pessoais</p>
         </div>
         <div class="sidebar-footer"><span class="footer-mark">SW</span><span>QUALITY GATE<br /><b>WEB INTERATIVA</b></span></div>
       </aside>
@@ -147,6 +147,11 @@
           <button class="button button-secondary" type="button" id="config-copy" data-action="copy-config" disabled>Copiar JSON</button>
           <span class="modal-actions-note">O arquivo baixado substitui <code>monitoracao/config/allowlist.json</code>; revise os alvos antes de publicar.</span>
         </div>
+
+        <aside class="config-flow" aria-label="Fluxo de uso do allowlist.json">
+          <p class="config-flow-title"><span aria-hidden="true">i</span> Fluxo em 3 passos</p>
+          <p class="config-flow-text">Este arquivo (<code>allowlist.json</code>) é a configuração de entrada do coletor. Salve-o em <code>monitoracao/config/allowlist.json</code>, rode o comando acima no terminal para gerar o <code>monitoracao/out/live-report.json</code> e, por fim, carregue esse relatório no botão <b>'+ Importar arquivo'</b> do painel.</p>
+        </aside>
 
         <section class="config-command" aria-label="Comando para rodar o monitoramento localmente">
           <div class="config-command-block">

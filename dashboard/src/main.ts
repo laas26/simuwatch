@@ -371,12 +371,15 @@ function actionButtons(): string {
   const reset = state.source === 'monitor' || state.source === 'imported'
     ? '<button class="button button-secondary" type="button" data-action="reset-demo">Amostra cenográfica</button>'
     : '';
+  // Gerador de allowlist: ação secundária que abre o modal estático do
+  // index.html; fica no fim da linha para não deslocar os demais botões.
+  const configGenerator = '<button class="button button-secondary button-config" type="button" data-action="open-config">Gerar configuração</button>';
   return `<div class="heading-actions">
     <div class="import-action">
       <button class="button button-primary" type="button" data-action="open-import" aria-describedby="import-formats"><span class="button-icon" aria-hidden="true">＋</span>Importar arquivo</button>
       <span class="import-hint" id="import-formats">Relatório Playwright ou resultado do monitor (.json)</span>
     </div>
-    ${mockToggle}${liveToggle}${reload}${reset}
+    ${mockToggle}${liveToggle}${reload}${reset}${configGenerator}
   </div>`;
 }
 
@@ -839,6 +842,328 @@ function notify(message: string, tone: 'success' | 'error' = 'success'): void {
   toastTimer = setTimeout(() => { toast.className = 'toast'; }, 4200);
 }
 
+/* ------------------------------------------------------------
+   Gerador de configuração (allowlist.json)
+
+   Monta no navegador o mesmo contrato validado por
+   monitoracao/scripts/validate-config.ts e por
+   schemas/allowlist.schema.json. Nada é enviado para fora da
+   página: o arquivo só sai quando o usuário pede o download.
+   ------------------------------------------------------------ */
+
+const configModal = requireElement<HTMLElement>('#config-modal');
+const configDialog = requireElement<HTMLElement>('#config-dialog');
+const configForm = requireElement<HTMLFormElement>('#config-form');
+const configName = requireElement<HTMLInputElement>('#cfg-name');
+const configUrl = requireElement<HTMLInputElement>('#cfg-url');
+const configUrlFeedback = requireElement<HTMLElement>('#cfg-url-feedback');
+const configCriticality = requireElement<HTMLSelectElement>('#cfg-criticality');
+const configKey = requireElement<HTMLSelectElement>('#cfg-key');
+const configButtonText = requireElement<HTMLInputElement>('#cfg-button-text');
+const configCanvas = requireElement<HTMLInputElement>('#cfg-canvas');
+const configIframe = requireElement<HTMLInputElement>('#cfg-iframe');
+const configJson = requireElement<HTMLElement>('#config-json');
+const configErrors = requireElement<HTMLElement>('#config-errors');
+const configStatus = requireElement<HTMLElement>('#config-status');
+const configDownload = requireElement<HTMLButtonElement>('#config-download');
+const configCopy = requireElement<HTMLButtonElement>('#config-copy');
+const configCommandBash = requireElement<HTMLElement>('#config-command-bash');
+const configCommandPowerShell = requireElement<HTMLElement>('#config-command-powershell');
+
+// Mesmos padrões de monitoracao/lib/allowlist.ts: o JSON gerado aqui tem que
+// passar na validação de configuração sem ajustes manuais.
+const CONFIG_HOST_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+const CONFIG_ROUTE_RE = /^\/(?:[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)$/;
+const CONFIG_KEY_RE = /^(?:Arrow(?:Up|Down|Left|Right)|Space|Escape|[A-Za-z0-9]{1,20})$/;
+const CONFIG_CRITICALITIES = ['alta', 'media', 'baixa'];
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost']);
+const COMMAND_PLACEHOLDER = '# preencha a URL para ver o comando com a origem';
+
+interface ConfigTarget {
+  host: string;
+  path: string;
+  origin: string;
+  local: boolean;
+}
+
+type ConfigUrlResult = { ok: true; target: ConfigTarget } | { ok: false; error: string };
+
+// Extrai host, rota e origem a partir da URL digitada. Só HTTPS é aceito em
+// alvos remotos; http:// fica restrito ao loopback, que é o caso em que o
+// monitor roda contra os simuladores servidos na própria máquina.
+function parseConfigUrl(raw: string): ConfigUrlResult {
+  const value = raw.trim();
+  if (!value) {
+    return { ok: false, error: 'Informe a URL completa do simulador (ex.: https://meu-site.com/simulador/).' };
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return { ok: false, error: 'URL inválida. Use o formato https://meu-site.com com o caminho do simulador.' };
+  }
+  if (url.username || url.password) return { ok: false, error: 'A URL não pode conter usuário ou senha.' };
+
+  const host = url.hostname.toLowerCase();
+  const local = LOOPBACK_HOSTS.has(host);
+  if (url.protocol === 'http:') {
+    if (!local) {
+      return { ok: false, error: 'Use HTTPS. http:// só é aceito em 127.0.0.1 ou localhost, com SIMUWATCH_MONITOR_LOCAL_HTTP=true.' };
+    }
+  } else if (url.protocol !== 'https:') {
+    return { ok: false, error: 'A URL precisa começar com https:// (ou http:// em 127.0.0.1 / localhost para testes locais).' };
+  }
+  if (url.port && url.port !== '443' && !local) {
+    return { ok: false, error: 'Alvos remotos não podem usar porta diferente de 443; remova a porta da URL.' };
+  }
+  if (!host) return { ok: false, error: 'A URL precisa informar o host (ex.: meu-site.com).' };
+  if (host === '[::1]') return { ok: false, error: 'Para testes locais use 127.0.0.1 ou localhost.' };
+  if (!CONFIG_HOST_RE.test(host)) return { ok: false, error: `Host não aceito pelo contrato da allowlist: ${host}` };
+
+  const path = url.pathname;
+  if (!path.startsWith('/')) return { ok: false, error: 'A rota precisa começar com "/".' };
+  if (path.includes('?') || path.includes('#') || path.includes('\\') || path.includes('//')) {
+    return { ok: false, error: 'A rota não pode conter query, fragmento, barra invertida ou "//".' };
+  }
+  if (!CONFIG_ROUTE_RE.test(path)) return { ok: false, error: 'A rota contém caracteres não permitidos pelo contrato.' };
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return { ok: false, error: 'A rota tem escape percentual inválido (ex.: %zz).' };
+  }
+  if (decoded.split('/').some((segment) => segment === '.' || segment === '..')) {
+    return { ok: false, error: 'A rota não pode conter segmentos de travessia ("." ou "..").' };
+  }
+
+  return { ok: true, target: { host, path, origin: `${url.origin}/`, local } };
+}
+
+// O id da rota segue ^[a-z0-9-]+$: acentos saem, o resto vira hífen.
+function configRouteId(name: string): string {
+  const slug = name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100)
+    .replace(/-+$/g, '');
+  return slug || 'simulador';
+}
+
+interface ConfigDraft {
+  name: string;
+  target: ConfigTarget;
+  criticality: string;
+  requireCanvas: boolean;
+  requireIframe: boolean;
+  startButtonText: string;
+  key: string;
+}
+
+interface ConfigDraftResult {
+  draft: ConfigDraft | null;
+  errors: string[];
+  parsed: ConfigUrlResult;
+}
+
+function readConfigDraft(): ConfigDraftResult {
+  const errors: string[] = [];
+  const name = configName.value.trim();
+  if (!name) errors.push('Informe o nome da aplicação / simulador.');
+  else if (name.length > 300) errors.push('O nome pode ter no máximo 300 caracteres.');
+
+  const parsed = parseConfigUrl(configUrl.value);
+  if (!parsed.ok) errors.push(parsed.error);
+
+  const startButtonText = configButtonText.value.trim();
+  if (startButtonText.length > 100) errors.push('O texto do botão pode ter no máximo 100 caracteres.');
+
+  const key = configKey.value;
+  if (key && !CONFIG_KEY_RE.test(key)) errors.push('A tecla selecionada não é aceita pelo contrato.');
+
+  const criticality = configCriticality.value;
+  if (!CONFIG_CRITICALITIES.includes(criticality)) {
+    errors.push('Selecione uma criticidade válida (alta, media ou baixa).');
+  }
+
+  const draft: ConfigDraft | null = errors.length === 0 && parsed.ok
+    ? {
+      name,
+      target: parsed.target,
+      criticality,
+      requireCanvas: configCanvas.checked,
+      requireIframe: configIframe.checked,
+      startButtonText,
+      key,
+    }
+    : null;
+
+  return { draft, errors, parsed };
+}
+
+// Estrutura idêntica à allowlist real: schemaVersion, hosts, routes e notes,
+// com todos os campos opcionais só presentes quando preenchidos.
+function buildAllowlistConfig(draft: ConfigDraft): Record<string, unknown> {
+  const route: Record<string, unknown> = {
+    id: configRouteId(draft.name),
+    name: draft.name,
+    path: draft.target.path,
+    readyDelayMs: 800,
+    requireCanvas: draft.requireCanvas,
+    requireIframe: draft.requireIframe,
+    criticality: draft.criticality,
+  };
+  if (draft.startButtonText) route.startButtonText = draft.startButtonText;
+  const actions: Record<string, unknown>[] = [];
+  if (draft.key) actions.push({ type: 'key', value: draft.key });
+  if (actions.length) route.actions = actions;
+
+  return {
+    schemaVersion: 1,
+    hosts: [draft.target.host],
+    routes: [route],
+    notes: `Configuracao gerada no painel SimuWatch para ${draft.target.origin}. Substitua monitoracao/config/allowlist.json e revise os alvos autorizados antes de habilitar o modo live (SIMUWATCH_MONITOR_LIVE_ENABLED=true).`,
+  };
+}
+
+function renderMonitorCommands(target: ConfigTarget | null): void {
+  if (!target) {
+    configCommandBash.textContent = COMMAND_PLACEHOLDER;
+    configCommandPowerShell.textContent = COMMAND_PLACEHOLDER;
+    return;
+  }
+  configCommandBash.textContent = [
+    'cd monitoracao',
+    'npx tsx scripts/validate-config.ts --mode live',
+    `${target.local ? 'SIMUWATCH_MONITOR_LOCAL_HTTP=true ' : ''}SIMUWATCH_MONITOR_BASE_URL="${target.origin}" SIMUWATCH_MONITOR_LIVE_ENABLED=true npm run monitor:live`,
+    '# resultado: monitoracao/out/live-report.json',
+  ].join('\n');
+  configCommandPowerShell.textContent = [
+    'cd monitoracao',
+    'npx tsx scripts/validate-config.ts --mode live',
+    ...(target.local ? ['$env:SIMUWATCH_MONITOR_LOCAL_HTTP = "true"'] : []),
+    `$env:SIMUWATCH_MONITOR_BASE_URL = "${target.origin}"`,
+    '$env:SIMUWATCH_MONITOR_LIVE_ENABLED = "true"',
+    'npm run monitor:live',
+    '# resultado: monitoracao/out/live-report.json',
+  ].join('\n');
+}
+
+function setFieldInvalid(input: HTMLElement, invalid: boolean): void {
+  input.closest('.config-field')?.classList.toggle('is-invalid', invalid);
+}
+
+function updateConfigPreview(): void {
+  const { draft, errors, parsed } = readConfigDraft();
+
+  setFieldInvalid(configUrl, !parsed.ok && configUrl.value.trim().length > 0);
+  setFieldInvalid(configName, false);
+
+  if (parsed.ok) {
+    const { host, path, local } = parsed.target;
+    configUrlFeedback.innerHTML = `Host: <code>${escapeHtml(host)}</code> · Rota: <code>${escapeHtml(path)}</code>${local ? ' · alvo local (loopback)' : ''}`;
+    configUrlFeedback.classList.remove('is-invalid');
+  } else {
+    configUrlFeedback.textContent = parsed.error;
+    configUrlFeedback.classList.add('is-invalid');
+  }
+  renderMonitorCommands(parsed.ok ? parsed.target : null);
+
+  if (!draft) {
+    configJson.hidden = true;
+    configJson.textContent = '';
+    configErrors.hidden = false;
+    configErrors.innerHTML = `<strong>Complete os campos para gerar o JSON</strong><ul>${errors.map((error) => `<li>${escapeHtml(error)}</li>`).join('')}</ul>`;
+    configStatus.textContent = 'AGUARDANDO PREENCHIMENTO';
+    configStatus.className = 'panel-stamp config-stamp config-stamp-pending';
+    configDownload.disabled = true;
+    configCopy.disabled = true;
+    return;
+  }
+
+  configErrors.hidden = true;
+  configErrors.textContent = '';
+  configJson.hidden = false;
+  configJson.textContent = JSON.stringify(buildAllowlistConfig(draft), null, 2);
+  configStatus.textContent = 'JSON VÁLIDO';
+  configStatus.className = 'panel-stamp config-stamp config-stamp-ok';
+  configDownload.disabled = false;
+  configCopy.disabled = false;
+}
+
+let configTrigger: HTMLElement | null = null;
+
+function openConfigModal(trigger: HTMLElement | null): void {
+  configTrigger = trigger;
+  configModal.hidden = false;
+  document.body.classList.add('modal-open');
+  updateConfigPreview();
+  configDialog.focus();
+}
+
+function closeConfigModal(): void {
+  if (configModal.hidden) return;
+  configModal.hidden = true;
+  document.body.classList.remove('modal-open');
+  configTrigger?.focus();
+  configTrigger = null;
+}
+
+const copyTimers = new WeakMap<HTMLButtonElement, ReturnType<typeof setTimeout>>();
+
+function flashCopied(button: HTMLButtonElement, label = 'Copiado!'): void {
+  const original = button.dataset.originalLabel ?? button.textContent ?? '';
+  button.dataset.originalLabel = original;
+  button.textContent = label;
+  button.classList.add('is-copied');
+  const previous = copyTimers.get(button);
+  if (previous) clearTimeout(previous);
+  copyTimers.set(button, setTimeout(() => {
+    button.textContent = button.dataset.originalLabel ?? original;
+    button.classList.remove('is-copied');
+  }, 1800));
+}
+
+// Clipboard direto com fallback para contextos sem API segura (file://).
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Continua no fallback: sem permissão o textarea ainda copia.
+  }
+  try {
+    const helper = document.createElement('textarea');
+    helper.value = text;
+    helper.readOnly = true;
+    helper.className = 'visually-hidden';
+    document.body.appendChild(helper);
+    helper.select();
+    const copied = document.execCommand('copy');
+    helper.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
+function downloadAllowlist(json: string): void {
+  const blob = new Blob([`${json}\n`], { type: 'application/json;charset=utf-8' });
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = 'allowlist.json';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+  notify('allowlist.json gerado. Coloque o arquivo em monitoracao/config/.');
+}
+
 async function importFile(file: File | undefined): Promise<void> {
   if (!file) return;
   if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
@@ -898,6 +1223,33 @@ document.body.addEventListener('click', async (event) => {
 
   if (action === 'open-import') {
     fileInput.click();
+  } else if (action === 'open-config') {
+    openConfigModal(actionTarget);
+  } else if (action === 'close-config') {
+    closeConfigModal();
+  } else if (action === 'download-config') {
+    const json = configJson.textContent ?? '';
+    if (configDownload.disabled || !json) {
+      notify('Preencha o formulário para gerar o allowlist.json.', 'error');
+    } else {
+      downloadAllowlist(json);
+    }
+  } else if (action === 'copy-config') {
+    const json = configJson.textContent ?? '';
+    if (configCopy.disabled || !json) {
+      notify('Preencha o formulário para gerar o allowlist.json.', 'error');
+    } else if (await copyTextToClipboard(json)) {
+      flashCopied(configCopy);
+    } else {
+      notify('Não foi possível copiar. Selecione o JSON exibido na tela.', 'error');
+    }
+  } else if (action === 'copy-command') {
+    const command = actionTarget.dataset.command === 'powershell' ? configCommandPowerShell : configCommandBash;
+    if (await copyTextToClipboard(command.textContent ?? '')) {
+      flashCopied(actionTarget as HTMLButtonElement);
+    } else {
+      notify('Não foi possível copiar o comando automaticamente.', 'error');
+    }
   } else if (action === 'reload-monitor') {
     await loadMonitorData({ manual: true });
   } else if (action === 'use-live' || action === 'use-monitor') {
@@ -955,6 +1307,40 @@ document.body.addEventListener('click', async (event) => {
 });
 
 fileInput.addEventListener('change', () => importFile(fileInput.files?.[0]));
+
+/* Modal do gerador de allowlist: pré-visualização em tempo real, fechamento
+   por Esc ou clique fora, e foco preso enquanto o dialog está aberto. */
+configForm.addEventListener('submit', (event) => event.preventDefault());
+configForm.addEventListener('input', updateConfigPreview);
+configForm.addEventListener('change', updateConfigPreview);
+
+configModal.addEventListener('click', (event) => {
+  if (event.target === configModal) closeConfigModal();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || configModal.hidden) return;
+  event.preventDefault();
+  closeConfigModal();
+});
+
+configDialog.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  const focusable = [...configDialog.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  )].filter((element) => element.getClientRects().length > 0);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === configDialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 
 app.addEventListener('input', (event) => {
   const target = event.target as HTMLInputElement;

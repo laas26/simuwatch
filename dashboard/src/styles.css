@@ -656,6 +656,71 @@ h1, h2, h3, h4, p { margin-top: 0; }
 }
 
 /* ============================================================
+   SimuWatch — gerador de configuração (allowlist.json)
+   Modal acessível com formulário, pré-visualização em tempo
+   real, download/copy e comando local já com a origem.
+   ============================================================ */
+
+[hidden] { display: none !important; }
+body.modal-open { overflow: hidden; }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 40; padding: 40px 16px; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; background: rgba(13, 40, 33, .55); backdrop-filter: blur(2px); }
+.modal-dialog { width: min(780px, 100%); border: 1px solid #d8e5dc; border-radius: 12px; background: #fff; box-shadow: 0 30px 80px rgba(8, 30, 24, .38); outline: none; }
+.modal-header { padding: 20px 22px 15px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1px solid #edf1ee; }
+.modal-header h2 { margin: 7px 0 7px; color: #20332a; font-size: 21px; letter-spacing: -.045em; font-weight: 800; }
+.modal-subtitle { margin: 0; color: #7b8982; font-size: 10px; line-height: 1.6; }
+.modal-subtitle code { color: #456555; font: 9px var(--mono); }
+.button-config { white-space: nowrap; }
+
+.modal-form { padding: 17px 22px 4px; }
+.config-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.config-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.config-field-wide { grid-column: 1 / -1; }
+.config-field > span { color: #46584e; font-size: 10px; font-weight: 750; }
+.config-field input, .config-field select { height: 37px; padding: 0 11px; border: 1px solid #e1e9e3; border-radius: 6px; color: #33473c; background: #fff; font-size: 11px; }
+.config-field input::placeholder { color: #a3ada6; }
+.config-field input:focus, .config-field select:focus { border-color: #91c3a4; box-shadow: 0 0 0 2px rgba(112, 180, 136, .14); outline: none; }
+.config-field small { color: #8b968f; font-size: 9px; line-height: 1.5; }
+.config-field small code { color: #4f6e5d; font: 9px var(--mono); }
+.config-field.is-invalid input { border-color: #e0a79f; background: #fff7f5; }
+.config-field small.is-invalid { color: #ad584c; }
+
+.config-checks { margin: 15px 0 0; padding: 11px 13px 9px; border: 1px solid #e7eee9; border-radius: 7px; background: #fafcfb; }
+.config-checks legend { padding: 0 7px; color: #718279; font: 9px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.config-check { display: flex; align-items: flex-start; gap: 9px; padding: 6px 0; color: #4c5f54; font-size: 10px; line-height: 1.5; cursor: pointer; }
+.config-check input { width: 15px; height: 15px; margin: 1px 0 0; accent-color: var(--forest); flex: 0 0 auto; cursor: pointer; }
+.config-check code { color: #3f6b57; font: 9px var(--mono); }
+.config-checks-note { margin: 7px 0 0; padding-top: 8px; border-top: 1px solid #edf1ee; color: #8b968f; font-size: 8px; line-height: 1.6; }
+.config-checks-note code { color: #4f6e5d; font: 8px var(--mono); }
+
+.config-output { padding: 16px 22px 0; }
+.config-output-head { margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.config-stamp { letter-spacing: .1em; }
+.config-stamp-ok { border-color: #cde7d6; color: #2f7451; background: #eff9f3; }
+.config-stamp-pending { border-color: #f0e2c6; color: #9c731f; background: #fff8e9; }
+.config-errors { margin: 0; padding: 10px 12px; border: 1px solid #f0e2c6; border-radius: 6px; color: #8a6a36; background: #fffbf1; font-size: 10px; line-height: 1.6; }
+.config-errors strong { display: block; margin-bottom: 5px; color: #95702b; font: 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.config-errors ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
+.config-json { margin: 0; max-height: 330px; overflow: auto; padding: 13px 14px; border: 1px solid #1d4a3d; border-radius: 7px; color: #cfe9dc; background: #10241d; font: 10px/1.65 var(--mono); white-space: pre; tab-size: 2; }
+
+.modal-actions { padding: 16px 22px 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.modal-actions .button[disabled] { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+.modal-actions .button.is-copied { border-color: #bcdcc9; color: #2f7451; background: #eff9f3; }
+.modal-actions-note { flex: 1 1 215px; min-width: 0; color: #8b968f; font-size: 9px; line-height: 1.5; }
+.modal-actions-note code { color: #4f6e5d; font: 9px var(--mono); }
+
+.config-command { margin: 14px 22px 22px; padding: 13px 14px; border: 1px solid #dce8df; border-radius: 8px; background: #f4faf6; }
+.config-command-block + .config-command-block { margin-top: 11px; padding-top: 11px; border-top: 1px solid #e2eee6; }
+.config-command-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.config-command-head button { padding: 0; border: 0; color: #327552; background: transparent; cursor: pointer; font-size: 9px; font-weight: 750; }
+.config-command-head button:hover { color: #183f34; }
+.config-command-head button.is-copied { color: #2f7451; }
+.config-command pre { margin: 8px 0 0; padding: 11px 12px; overflow-x: auto; border: 1px solid #e0ece4; border-radius: 6px; color: #2f4b3e; background: #fff; font: 10px/1.7 var(--mono); white-space: pre; }
+.config-command-note { margin: 11px 0 0; color: #7b8982; font-size: 9px; line-height: 1.6; }
+.config-command-note code { color: #4f6e5d; font: 9px var(--mono); }
+.config-command-note b { color: #46584e; }
+
+/* ============================================================
    SimuWatch — camada responsiva
    Mobile (360–600px), tablet (601–900px), desktop (901–1439px)
    e ultrawide (1440–2560px+). Fica no fim do arquivo para
@@ -774,7 +839,10 @@ body { overflow-x: hidden; overflow-x: clip; }
   .source-banner .monitor-refresh-note, .history-when strong, .history-when small,
   .history-counts, .history-link, .monitor-facts span, .monitor-facts strong,
   .execution-card-heading small, .execution-image-link span, .execution-card-meta,
-  .execution-image-missing, .detail-error p, .detail-case-meta, .detail-case-top > strong {
+  .execution-image-missing, .detail-error p, .detail-case-meta, .detail-case-top > strong,
+  .modal-subtitle, .config-field > span, .config-field small, .config-check,
+  .config-checks-note, .config-errors, .modal-actions-note, .config-command-note,
+  .config-command-head button, .config-json, .config-command pre {
     font-size: clamp(11px, calc(4.5px + .36vw), 14px);
   }
 
@@ -791,7 +859,8 @@ body { overflow-x: hidden; overflow-x: clip; }
   .hero-copy > p:not(.hero-kicker), .next-step-band h3, .detail-placeholder strong,
   .evidence-heading h4, .execution-card-heading strong, .toast,
   .nav-link > span:nth-child(2), .runbook-intro > div:first-child > p:last-child,
-  .page-description, .guide-hero-card b, .guide-hero-card span {
+  .page-description, .guide-hero-card b, .guide-hero-card span,
+  .config-field input, .config-field select {
     font-size: clamp(13px, calc(6.6px + .36vw), 16px);
   }
 
@@ -801,7 +870,8 @@ body { overflow-x: hidden; overflow-x: clip; }
   .hero-center strong { font-size: clamp(50px, calc(34px + 1vw), 66px); }
   .metric-value { font-size: clamp(34px, calc(18px + .9vw), 46px); }
   .panel-heading h3, .inventory-heading h3, .detail-header h3,
-  .runbook-content-head h3, .guide-step h3, .guide-source-card h4 {
+  .runbook-content-head h3, .guide-step h3, .guide-source-card h4,
+  .modal-header h2 {
     font-size: clamp(19px, calc(13px + .35vw), 25px);
   }
   .runbook-intro h2 { font-size: clamp(28px, calc(20px + .5vw), 36px); }
@@ -822,4 +892,23 @@ body { overflow-x: hidden; overflow-x: clip; }
   .detail-panel { padding: 26px; }
   .runbook-content { padding: 26px; }
   .runbook-layout { gap: 18px; }
+}
+
+/* ---------- Gerador de allowlist: regras finais, depois da camada responsiva
+   para que nenhum override anterior as reescreva ---------- */
+@media (max-width: 680px) {
+  .modal-backdrop { padding: 12px; align-items: stretch; }
+  .modal-dialog { width: 100%; }
+  .modal-header, .modal-form, .modal-actions, .config-output { padding-right: 14px; padding-left: 14px; }
+  .config-command { margin-right: 14px; margin-left: 14px; }
+  .config-grid { grid-template-columns: 1fr; }
+  .modal-actions .button { flex: 1 1 150px; }
+  .modal-actions-note { flex: 1 1 100%; }
+  .config-json { max-height: 260px; font-size: 9px; }
+  .config-command pre { font-size: 9px; }
+}
+
+@media (max-width: 400px) {
+  .modal-backdrop { padding: 8px; }
+  .modal-header h2 { font-size: 17px; }
 }

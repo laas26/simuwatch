@@ -65,6 +65,109 @@
     </div>
     <input id="report-file" class="visually-hidden" type="file" accept=".json,application/json" />
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Gerador de configuração: formulário estático fora de #app para que
+         a re-renderização do painel não apague o rascunho do usuário. -->
+    <div class="modal-backdrop" id="config-modal" hidden>
+      <div class="modal-dialog" id="config-dialog" role="dialog" aria-modal="true" aria-labelledby="config-modal-title" aria-describedby="config-modal-hint" tabindex="-1">
+        <header class="modal-header">
+          <div>
+            <p class="eyebrow">ALLOWLIST</p>
+            <h2 id="config-modal-title">Gerar configuração (allowlist.json)</h2>
+            <p class="modal-subtitle" id="config-modal-hint">O JSON é montado em tempo real e segue o contrato de <code>schemas/allowlist.schema.json</code>, o mesmo que <code>validate-config.ts</code> confere.</p>
+          </div>
+          <button class="icon-button" type="button" data-action="close-config" aria-label="Fechar gerador de configuração">×</button>
+        </header>
+
+        <form class="modal-form" id="config-form" novalidate>
+          <div class="config-grid">
+            <label class="config-field config-field-wide">
+              <span>Nome da aplicação / simulador</span>
+              <input id="cfg-name" type="text" placeholder="Meu Simulador 2D" autocomplete="off" maxlength="300" />
+              <small>Vira o <code>name</code> da rota e o <code>id</code> em minúsculas com hífens.</small>
+            </label>
+
+            <label class="config-field config-field-wide">
+              <span>URL completa (HTTPS)</span>
+              <input id="cfg-url" type="url" inputmode="url" placeholder="https://meu-site.com/simulador/" autocomplete="off" spellcheck="false" />
+              <small id="cfg-url-feedback">Informe a origem HTTPS; host e rota são extraídos automaticamente.</small>
+            </label>
+
+            <label class="config-field">
+              <span>Criticidade</span>
+              <select id="cfg-criticality">
+                <option value="alta">Alta</option>
+                <option value="media" selected>Média</option>
+                <option value="baixa">Baixa</option>
+              </select>
+              <small>O valor gravado é <code>alta</code>, <code>media</code> ou <code>baixa</code>.</small>
+            </label>
+
+            <label class="config-field">
+              <span>Tecla para simular</span>
+              <select id="cfg-key">
+                <option value="" selected>Nenhuma</option>
+                <option value="ArrowUp">ArrowUp</option>
+                <option value="ArrowDown">ArrowDown</option>
+                <option value="ArrowLeft">ArrowLeft</option>
+                <option value="ArrowRight">ArrowRight</option>
+                <option value="Space">Space</option>
+                <option value="Escape">Escape</option>
+                <option value="Enter">Enter</option>
+              </select>
+              <small>Selecionar uma tecla gera um comando <code>key</code> em <code>actions</code>.</small>
+            </label>
+
+            <label class="config-field config-field-wide">
+              <span>Texto do botão para clicar (opcional)</span>
+              <input id="cfg-button-text" type="text" placeholder="Iniciar" autocomplete="off" maxlength="100" />
+              <small>Deixe vazio para omitir <code>startButtonText</code>.</small>
+            </label>
+          </div>
+
+          <fieldset class="config-checks">
+            <legend>Verificações</legend>
+            <label class="config-check"><input id="cfg-canvas" type="checkbox" checked /><span>Exigir elemento <code>&lt;canvas&gt;</code> visível <code>(requireCanvas)</code></span></label>
+            <label class="config-check"><input id="cfg-iframe" type="checkbox" /><span>Exigir <code>&lt;iframe&gt;</code> visível <code>(requireIframe)</code></span></label>
+            <p class="config-checks-note">Os dois valores são sempre gravados no JSON: marcado gera <code>true</code>, desmarcado gera <code>false</code> explícito (a omissão padrão do schema seria <code>true</code>).</p>
+          </fieldset>
+        </form>
+
+        <section class="config-output" aria-label="Pré-visualização do allowlist.json">
+          <div class="config-output-head">
+            <p class="eyebrow">PRÉ-VISUALIZAÇÃO</p>
+            <span class="panel-stamp config-stamp config-stamp-pending" id="config-status" role="status">AGUARDANDO PREENCHIMENTO</span>
+          </div>
+          <p class="config-errors" id="config-errors" hidden></p>
+          <pre class="config-json" id="config-json" tabindex="0" hidden></pre>
+        </section>
+
+        <div class="modal-actions">
+          <button class="button button-primary" type="button" id="config-download" data-action="download-config" disabled>Baixar allowlist.json</button>
+          <button class="button button-secondary" type="button" id="config-copy" data-action="copy-config" disabled>Copiar JSON</button>
+          <span class="modal-actions-note">O arquivo baixado substitui <code>monitoracao/config/allowlist.json</code>; revise os alvos antes de publicar.</span>
+        </div>
+
+        <section class="config-command" aria-label="Comando para rodar o monitoramento localmente">
+          <div class="config-command-block">
+            <div class="config-command-head">
+              <p class="eyebrow">BASH</p>
+              <button type="button" data-action="copy-command" data-command="bash">Copiar</button>
+            </div>
+            <pre id="config-command-bash"># preencha a URL para ver o comando com a origem</pre>
+          </div>
+          <div class="config-command-block">
+            <div class="config-command-head">
+              <p class="eyebrow">POWERSHELL</p>
+              <button type="button" data-action="copy-command" data-command="powershell">Copiar</button>
+            </div>
+            <pre id="config-command-powershell"># preencha a URL para ver o comando com a origem</pre>
+          </div>
+          <p class="config-command-note">Rode em <code>monitoracao/</code> (dependências: <code>npm ci</code> e <code>npx playwright install chromium</code>). O resultado fica em <code>monitoracao/out/live-report.json</code> e entra no painel por <b>Importar arquivo</b>.</p>
+        </section>
+      </div>
+    </div>
+
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

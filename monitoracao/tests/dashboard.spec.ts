@@ -1,13 +1,24 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { validateAllowlist } from '../lib/allowlist.js';
 import { createDashboardServer } from './dashboard-server.js';
 import type { MonitorMode } from './dashboard-server.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const reportFixture = path.resolve(here, '../fixtures/playwright-report.example.json');
+
+// Contrato que o gerador do painel precisa respeitar: o mesmo JSON que
+// validate-config.ts e schemas/allowlist.schema.json aceitam.
+const allowlistSchema = JSON.parse(fs.readFileSync(
+  path.resolve(here, '../../schemas/allowlist.schema.json'),
+  'utf8',
+));
+const validateAllowlistSchema = new Ajv2020({ strict: true }).compile(allowlistSchema);
 
 // Cada teste sobe o proprio servidor do painel no modo de fixture desejado.
 // O painel servido e a compilacao de dashboard/dist gerada no globalSetup.
@@ -265,4 +276,109 @@ test('filtros vivem na URL e voltam ao recarregar', async ({ page }) => {
   await expect(page.locator('#search-filter')).toHaveValue('labirinto');
   await expect(page.locator('#status-filter')).toHaveValue('degraded');
   await expect(page.locator('.inventory-table tbody tr')).toHaveCount(1);
+});
+
+test('gerador de allowlist extrai host e rota e produz JSON aceito pelo contrato', async ({ page }) => {
+  try {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  } catch {
+    // Sem permissão explícita o modal ainda cai no fallback de cópia.
+  }
+  await openDashboard(page, 'missing');
+
+  await page.locator('.heading-actions [data-action="open-config"]').click();
+  const modal = page.locator('#config-modal');
+  await expect(modal).toBeVisible();
+  await expect(page.locator('#config-dialog')).toHaveAttribute('role', 'dialog');
+  await expect(page.locator('#config-dialog')).toHaveAttribute('aria-modal', 'true');
+  await expect(page.locator('#config-download')).toBeDisabled();
+
+  // URL que não começa com https:// bloqueia o download e explica o motivo.
+  await page.locator('#cfg-name').fill('Meu Simulador 2D');
+  await page.locator('#cfg-url').fill('http://exemplo.com/simulador/');
+  await expect(page.locator('#config-errors')).toContainText('Use HTTPS');
+  await expect(page.locator('#config-download')).toBeDisabled();
+  await expect(page.locator('#config-json')).toBeHidden();
+
+  // Com HTTPS válidos o host e a rota aparecem extraídos na hora.
+  await page.locator('#cfg-url').fill('https://meu-site.com/simulador/');
+  await expect(page.locator('#config-errors')).toBeHidden();
+  await expect(page.locator('#cfg-url-feedback')).toContainText('meu-site.com');
+  await expect(page.locator('#cfg-url-feedback')).toContainText('/simulador/');
+  await expect(page.locator('#config-download')).toBeEnabled();
+  await expect(page.locator('#config-status')).toContainText('JSON VÁLIDO');
+
+  await page.locator('#cfg-button-text').fill('Iniciar');
+  await page.locator('#cfg-key').selectOption('ArrowUp');
+  await page.locator('#cfg-iframe').check();
+
+  const generated = JSON.parse(await page.locator('#config-json').innerText());
+  assert.equal(
+    validateAllowlistSchema(generated),
+    true,
+    `schema: ${JSON.stringify(validateAllowlistSchema.errors)}`,
+  );
+  const validation = validateAllowlist(generated, { requireRoutes: true });
+  assert.equal(validation.ok, true, validation.errors.join(' '));
+  assert.equal(generated.schemaVersion, 1);
+  assert.deepEqual(generated.hosts, ['meu-site.com']);
+  assert.equal(generated.routes.length, 1);
+  assert.equal(generated.routes[0].id, 'meu-simulador-2d');
+  assert.equal(generated.routes[0].path, '/simulador/');
+  assert.equal(generated.routes[0].criticality, 'media');
+  assert.equal(generated.routes[0].startButtonText, 'Iniciar');
+  assert.equal(generated.routes[0].requireCanvas, true);
+  assert.equal(generated.routes[0].requireIframe, true);
+  assert.deepEqual(generated.routes[0].actions, [{ type: 'key', value: 'ArrowUp' }]);
+
+  // O comando local já sai com a origem preenchida.
+  await expect(page.locator('#config-command-bash')).toContainText(
+    'SIMUWATCH_MONITOR_BASE_URL="https://meu-site.com/"',
+  );
+  await expect(page.locator('#config-command-powershell')).toContainText(
+    '$env:SIMUWATCH_MONITOR_BASE_URL = "https://meu-site.com/"',
+  );
+
+  const downloadEvent = page.waitForEvent('download');
+  await page.locator('#config-download').click();
+  const download = await downloadEvent;
+  assert.equal(download.suggestedFilename(), 'allowlist.json');
+
+  await page.locator('#config-copy').click();
+  await expect(page.locator('#config-copy')).toHaveText('Copiado!');
+
+  // Esc fecha o dialog e devolve o foco ao botão que o abriu.
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+
+  // Clique fora do painel também fecha.
+  await page.locator('.heading-actions [data-action="open-config"]').click();
+  await expect(modal).toBeVisible();
+  await modal.click({ position: { x: 5, y: 5 } });
+  await expect(modal).toBeHidden();
+});
+
+test('gerador de allowlist aceita alvo local de loopback com aviso', async ({ page }) => {
+  await openDashboard(page, 'missing');
+  await page.locator('.heading-actions [data-action="open-config"]').click();
+
+  await page.locator('#cfg-name').fill('Simulador Local');
+  await page.locator('#cfg-url').fill('http://127.0.0.1:4180/simuladores/arena-sumo/');
+  await expect(page.locator('#config-errors')).toBeHidden();
+  await expect(page.locator('#cfg-url-feedback')).toContainText('alvo local (loopback)');
+
+  const generated = JSON.parse(await page.locator('#config-json').innerText());
+  assert.equal(validateAllowlistSchema(generated), true, JSON.stringify(validateAllowlistSchema.errors));
+  assert.equal(validateAllowlist(generated, { requireRoutes: true }).ok, true);
+  assert.deepEqual(generated.hosts, ['127.0.0.1']);
+  assert.equal(generated.routes[0].path, '/simuladores/arena-sumo/');
+
+  await expect(page.locator('#config-command-bash')).toContainText(
+    'SIMUWATCH_MONITOR_LOCAL_HTTP=true SIMUWATCH_MONITOR_BASE_URL="http://127.0.0.1:4180/"',
+  );
+
+  // http:// em host remoto continua bloqueado.
+  await page.locator('#cfg-url').fill('http://meu-site.com/simulador/');
+  await expect(page.locator('#config-errors')).toContainText('HTTPS');
+  await expect(page.locator('#config-download')).toBeDisabled();
 });

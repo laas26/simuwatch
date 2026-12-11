@@ -1,0 +1,455 @@
+name: SimuWatch — monitoramento sintético
+
+# Este workflow é somente leitura contra os sites públicos. O job `test` usa
+# apenas mocks e roda no schedule/dispatch; já o monitoramento live, a publicação
+# e o deploy NÃO são executados automaticamente enquanto as variáveis de liberação
+# estiverem ausentes/falsas. A allowlist live está vazia; o deploy de resultados
+# reais segue bloqueado. O painel cenográfico usa pages-demo.yml separadamente.
+#
+# Variáveis necessárias (Settings > Secrets and variables > Actions > Variables):
+#   SIMUWATCH_MONITOR_LIVE_ENABLED=true           libera o modo live
+#   SIMUWATCH_MONITOR_BASE_URL=https://.../       origem HTTPS confirmada
+#   SIMUWATCH_MONITOR_PUBLISH_ENABLED=true        libera o push da branch monitor-data
+#   SIMUWATCH_MONITOR_DEPLOY_PAGES=true           libera a preparação do Pages
+#   SIMUWATCH_MONITOR_PAGES_PUBLIC_APPROVED=true  confirma publicação pública do Pages
+#   SIMUWATCH_MONITOR_HISTORY_RETENTION_DAYS=90   retenção (opcional)
+#   SIMUWATCH_MONITOR_HISTORY_MAX_RUNS=500        limite de execuções (opcional)
+#   SIMUWATCH_MONITOR_TIMEOUT_MS=20000            timeout por rota (opcional)
+#
+# O job de publicação é o único com contents: write. O job de deploy só roda
+# quando as três variáveis de publicação/visibilidade acima forem explicitamente
+# aprovadas e a execução estiver na branch main ou develop.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *' # a cada 6 horas, deslocado do horário cheio
+  pull_request:
+    # Validação em mock para PRs. publish/deploy continuam bloqueados:
+    # só rodam em refs/heads/main|refs/heads/develop (PR usa refs/pull/...).
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Modo de execução'
+        type: choice
+        options:
+          - mock
+          - live
+        default: mock
+
+# cancel-in-progress: false preserva execuções em andamento. O script de
+# persistência tenta novamente em caso de push concorrente. O GitHub mantém no
+# máximo uma execução pendente por grupo; o agendamento de 6 h evita acúmulo.
+concurrency:
+  group: simuwatch-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: pré-checagem
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.gate.outputs.mode }}
+      execute: ${{ steps.gate.outputs.execute }}
+      publish: ${{ steps.gate.outputs.publish }}
+      deploy: ${{ steps.gate.outputs.deploy }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: monitoracao/package-lock.json
+
+      - name: Instalar dependências
+        working-directory: monitoracao
+        run: npm ci
+
+      - name: Determinar modo, publicação e deploy
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REQUESTED_MODE: ${{ github.event.inputs.mode }}
+          LIVE_ENABLED: ${{ vars.SIMUWATCH_MONITOR_LIVE_ENABLED }}
+          BASE_URL: ${{ vars.SIMUWATCH_MONITOR_BASE_URL }}
+          PUBLISH_ENABLED: ${{ vars.SIMUWATCH_MONITOR_PUBLISH_ENABLED }}
+          DEPLOY_ENABLED: ${{ vars.SIMUWATCH_MONITOR_DEPLOY_PAGES }}
+          PAGES_PUBLIC_APPROVED: ${{ vars.SIMUWATCH_MONITOR_PAGES_PUBLIC_APPROVED }}
+        run: |
+          set -euo pipefail
+
+          mode="skip"
+          execute="false"
+          reason=""
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            mode="$REQUESTED_MODE"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            # PRs validam somente em mock: nunca executam nem publicam
+            # resultados de produção.
+            mode="mock"
+          else
+            mode="live"
+          fi
+
+          if [ "$mode" = "live" ]; then
+            if [ "$LIVE_ENABLED" != "true" ]; then
+              if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+                echo "::error title=Live bloqueado::SIMUWATCH_MONITOR_LIVE_ENABLED não é 'true'. Nenhum teste de produção foi executado."
+                exit 1
+              fi
+              mode="skip"
+              reason="Execução agendada ignorada: o modo live não está habilitado."
+            elif [ -z "$BASE_URL" ]; then
+              echo "::error title=Base URL ausente::Defina SIMUWATCH_MONITOR_BASE_URL antes de habilitar o modo live."
+              exit 1
+            fi
+          fi
+
+          if [ "$mode" = "mock" ] || [ "$mode" = "live" ]; then
+            execute="true"
+          fi
+
+          # Apenas resultados live entram na branch de dados. Execuções mock
+          # servem para validar o pipeline e nunca contaminam o histórico.
+          # develop é a branch padrão e publica junto com a main.
+          publish="false"
+          if [ "$execute" = "true" ] && [ "$mode" = "live" ] && [ "$PUBLISH_ENABLED" = "true" ]; then
+            case "$REF" in
+              refs/heads/main|refs/heads/develop)
+                publish="true"
+                ;;
+            esac
+          fi
+
+          deploy="false"
+          if [ "$publish" = "true" ] && [ "$mode" = "live" ] && [ "$DEPLOY_ENABLED" = "true" ] && [ "$PAGES_PUBLIC_APPROVED" = "true" ]; then
+            deploy="true"
+          fi
+
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "execute=$execute" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      - name: Validar allowlist do modo escolhido
+        if: steps.gate.outputs.execute == 'true'
+        working-directory: monitoracao
+        env:
+          SIMUWATCH_MONITOR_MODE: ${{ steps.gate.outputs.mode }}
+          SIMUWATCH_MONITOR_BASE_URL: ${{ vars.SIMUWATCH_MONITOR_BASE_URL }}
+        run: npx tsx scripts/validate-config.ts --mode "$SIMUWATCH_MONITOR_MODE"
+
+      - name: Registrar decisão da pré-checagem
+        env:
+          MODE: ${{ steps.gate.outputs.mode }}
+          EXECUTE: ${{ steps.gate.outputs.execute }}
+          PUBLISH: ${{ steps.gate.outputs.publish }}
+          DEPLOY: ${{ steps.gate.outputs.deploy }}
+          REASON: ${{ steps.gate.outputs.reason }}
+        run: |
+          {
+            echo "### SimuWatch — pré-checagem"
+            echo ""
+            echo "- Modo: \`${MODE}\`"
+            echo "- Executar monitoramento: \`${EXECUTE}\`"
+            echo "- Persistir monitor-data: \`${PUBLISH}\`"
+            echo "- Preparar/deploy do Pages: \`${DEPLOY}\`"
+            if [ -n "$REASON" ]; then echo "- Observação: ${REASON}"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: testes locais (mock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            monitoracao/package-lock.json
+            dashboard/package-lock.json
+
+      - name: Instalar dependências
+        working-directory: monitoracao
+        run: npm ci
+
+      # O globalSetup do Playwright compila dashboard/dist; o build exige as
+      # dependências de ferramenta do painel (typescript e tsx).
+      - name: Instalar dependências do painel
+        working-directory: dashboard
+        run: npm ci
+
+      - name: Instalar Chromium
+        working-directory: monitoracao
+        run: npx playwright install --with-deps chromium
+
+      - name: Typecheck da monitoração
+        working-directory: monitoracao
+        run: npm run typecheck
+
+      - name: Typecheck do painel
+        working-directory: dashboard
+        run: npm run typecheck
+
+      - name: Validar allowlist local
+        working-directory: monitoracao
+        run: npm run validate:config
+
+      - name: Testes unitários (schema, adaptador, normalização, persistência)
+        working-directory: monitoracao
+        run: npm run test:unit
+
+      - name: Testes Playwright (iframe, canvas, painel)
+        working-directory: monitoracao
+        run: npx playwright test
+
+      - name: Gerar resultado mock normalizado
+        working-directory: monitoracao
+        run: npm run monitor:mock
+
+      - name: Validar resultado mock contra o schema
+        working-directory: monitoracao
+        run: npm run validate:result
+
+  monitor:
+    name: monitoramento (${{ needs.preflight.outputs.mode }})
+    needs: preflight
+    if: needs.preflight.outputs.execute == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    outputs:
+      has_result: ${{ steps.validate.outputs.has_result }}
+      tests_failed: ${{ steps.validate.outputs.tests_failed }}
+      overall_status: ${{ steps.validate.outputs.overall_status }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: monitoracao/package-lock.json
+
+      - name: Instalar dependências
+        working-directory: monitoracao
+        run: npm ci
+
+      - name: Instalar Chromium
+        working-directory: monitoracao
+        run: npx playwright install --with-deps chromium
+
+      # continue-on-error permite salvar o resultado mesmo quando uma rota está
+      # degraded/down. A falha do check é aplicada depois da persistência.
+      - name: Executar monitoramento
+        id: run
+        continue-on-error: true
+        working-directory: monitoracao
+        env:
+          SIMUWATCH_MONITOR_MODE: ${{ needs.preflight.outputs.mode }}
+          SIMUWATCH_MONITOR_BASE_URL: ${{ vars.SIMUWATCH_MONITOR_BASE_URL }}
+          SIMUWATCH_MONITOR_TIMEOUT_MS: ${{ vars.SIMUWATCH_MONITOR_TIMEOUT_MS }}
+        run: npx tsx scripts/run-monitor.ts --mode "$SIMUWATCH_MONITOR_MODE" --out out/result.json
+
+      - name: Validar resultado e escrever resumo
+        id: validate
+        if: always()
+        working-directory: monitoracao
+        run: |
+          set -euo pipefail
+          if [ ! -f out/result.json ]; then
+            echo "has_result=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=Sem resultado::O monitoramento não gerou out/result.json; nada será persistido."
+            exit 1
+          fi
+          npx tsx scripts/validate-result.ts out/result.json
+          npx tsx scripts/read-status.ts out/result.json >> "$GITHUB_OUTPUT"
+          npx tsx scripts/write-summary.ts out/result.json >> "$GITHUB_STEP_SUMMARY"
+          echo "has_result=true" >> "$GITHUB_OUTPUT"
+
+      # Somente o JSON normalizado e sanitizado é publicado como artifact de
+      # curta retenção. Não há screenshots, traces, vídeos, tokens ou dados
+      # pessoais coletados pelo monitor.
+      - name: Publicar resultado normalizado (artifact temporário)
+        if: steps.validate.outputs.has_result == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: monitor-result-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monitoracao/out/result.json
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: persistir histórico (monitor-data)
+    needs: [preflight, monitor]
+    if: needs.preflight.outputs.publish == 'true' && needs.monitor.outputs.has_result == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # único job autorizado a escrever na branch monitor-data
+      actions: read # necessário para baixar o artifact desta execução
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: monitoracao/package-lock.json
+
+      - name: Instalar dependências
+        working-directory: monitoracao
+        run: npm ci
+
+      - name: Baixar resultado normalizado
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: monitor-result-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monitoracao/out
+
+      - name: Publicar histórico imutável, latest.json e index.json
+        working-directory: monitoracao
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SIMUWATCH_MONITOR_HISTORY_RETENTION_DAYS: ${{ vars.SIMUWATCH_MONITOR_HISTORY_RETENTION_DAYS }}
+          SIMUWATCH_MONITOR_HISTORY_MAX_RUNS: ${{ vars.SIMUWATCH_MONITOR_HISTORY_MAX_RUNS }}
+        run: npx tsx scripts/persist-history.ts --result out/result.json --branch monitor-data
+
+  prepare-pages:
+    name: preparar artifact do Pages
+    needs: [preflight, test, publish]
+    if: needs.preflight.outputs.deploy == 'true' && needs.publish.result == 'success' && needs.test.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout da branch de dados
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: monitor-data
+          path: monitor-data-src
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Instalar dependências do painel
+        working-directory: dashboard
+        run: npm ci
+
+      - name: Compilar o painel TypeScript
+        working-directory: dashboard
+        run: npm run build
+
+      - name: Montar site estático com o histórico publicado
+        run: |
+          set -euo pipefail
+          mkdir -p site/monitor-data
+          cp -R dashboard/dist/. site/
+          git -C monitor-data-src archive HEAD | tar -x -C site/monitor-data
+          test -f site/index.html
+          test -f site/src/main.js
+          test -f site/monitor-data/latest.json
+          test -f site/monitor-data/index.json
+          echo "Arquivos do monitor:" >> "$GITHUB_STEP_SUMMARY"
+          find site/monitor-data -maxdepth 5 -type f | sort >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Empacotar site para o Pages
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: site
+
+  deploy:
+    name: publicar GitHub Pages
+    needs: [preflight, prepare-pages]
+    if: needs.preflight.outputs.deploy == 'true' && needs.prepare-pages.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy do artifact do Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  gate:
+    name: resultado do monitoramento
+    needs: [preflight, monitor, publish, prepare-pages, deploy]
+    if: always() && needs.monitor.outputs.tests_failed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Notificar falha por webhook
+        if: always()
+        continue-on-error: true
+        env:
+          WEBHOOK_URL: ${{ vars.SIMUWATCH_MONITOR_WEBHOOK_URL }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REF_NAME: ${{ github.ref_name }}
+          OVERALL_STATUS: ${{ needs.monitor.outputs.overall_status }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WEBHOOK_URL}" ]; then
+            echo "SIMUWATCH_MONITOR_WEBHOOK_URL não definida; notificação pulada."
+            exit 0
+          fi
+          payload=$(printf '{"repository":"%s","run_url":"%s","ref":"%s","overall_status":"%s"}' "${REPOSITORY}" "${RUN_URL}" "${REF_NAME}" "${OVERALL_STATUS}")
+          curl -sS --max-time 15 -X POST -H 'Content-Type: application/json' -d "${payload}" "${WEBHOOK_URL}"
+          echo "Notificação de falha enviada."
+
+      - name: Reprovar o check depois de persistir e tentar publicar
+        env:
+          OVERALL: ${{ needs.monitor.outputs.overall_status }}
+          PUBLISHED: ${{ needs.preflight.outputs.publish }}
+        run: |
+          echo "::error title=Monitoramento com falha::Status geral: ${OVERALL}. O resultado válido foi persistido quando a publicação estava habilitada (${PUBLISHED}); consulte o resumo e o histórico antes de tratar o estado como saudável."
+          exit 1

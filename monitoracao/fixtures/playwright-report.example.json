@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "startedAt": "2026-12-07T19:00:00.000Z",
+    "branch": "develop",
+    "commit": "be0f182"
+  },
+  "suites": [
+    {
+      "title": "simuladores",
+      "specs": [
+        {
+          "title": "Arena de Robôs — Simulação 2D",
+          "file": "tests/simuladores.spec.js",
+          "tests": [
+            {
+              "projectName": "chromium",
+              "annotations": [
+                { "type": "coverage", "description": "Renderização" }
+              ],
+              "results": [
+                { "status": "passed", "duration": 1200 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

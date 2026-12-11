@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mock game com canvas plausivel</title>
+    <style>
+      html, body { margin: 0; background: #eaf5ee; }
+      canvas { display: block; width: 640px; height: 360px; margin: 16px; background: #143d34; }
+    </style>
+  </head>
+  <body>
+    <button id="start" type="button">Jogar</button>
+    <canvas id="game" width="640" height="360"></canvas>
+    <script>
+      const canvas = document.querySelector('#game');
+      const context = canvas.getContext('2d');
+      let x = 24;
+      let color = '#8ad7b7';
+      const draw = () => {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = color;
+        context.fillRect(x, 24, 120, 60);
+      };
+      document.querySelector('#start').addEventListener('click', () => {
+        color = '#f2c14e';
+        draw();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight') x += 12;
+        if (event.key === 'ArrowLeft') x = Math.max(0, x - 12);
+        draw();
+      });
+      draw();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,245 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-11T14:05:00.827Z",
+  "source": "automatic",
+  "target": {
+    "kind": "live",
+    "baseUrl": "http://127.0.0.1:4180/"
+  },
+  "run": {
+    "id": "local-1796997895608",
+    "attempt": 1,
+    "trigger": "local",
+    "repository": "local/simuwatch",
+    "commit": "0000000",
+    "branch": "local",
+    "workflow": "local-mock",
+    "startedAt": "2026-12-11T14:04:55.608Z",
+    "finishedAt": "2026-12-11T14:05:00.827Z",
+    "durationMs": 5219
+  },
+  "overallStatus": "up",
+  "summary": {
+    "total": 2,
+    "tested": 2,
+    "up": 2,
+    "degraded": 0,
+    "down": 0,
+    "unknown": 0,
+    "checks": {
+      "pass": 14,
+      "fail": 0,
+      "unknown": 4
+    }
+  },
+  "monitors": [
+    {
+      "id": "arena-sumo",
+      "name": "Arena de Robôs — Simulação 2D",
+      "route": "/simuwatch/simuladores/arena-sumo/",
+      "criticality": "alta",
+      "status": "up",
+      "tested": true,
+      "coverage": "Interação visual",
+      "httpStatus": 200,
+      "durationMs": 2738,
+      "startedAt": "2026-12-11T14:04:55.744Z",
+      "finishedAt": "2026-12-11T14:04:58.482Z",
+      "error": null,
+      "iframe": {
+        "present": false,
+        "visible": false,
+        "src": null,
+        "title": null
+      },
+      "canvas": {
+        "present": true,
+        "visible": true,
+        "inspectable": true,
+        "plausible": true,
+        "source": "page",
+        "width": 960,
+        "height": 540,
+        "x": 160,
+        "y": 76
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "unknown",
+          "detail": "Iframe nao exigido para esta rota; verificacao nao aplicavel.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque o iframe nao existe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "pass",
+          "detail": "Canvas localizado em page.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "pass",
+          "detail": "Canvas visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "pass",
+          "detail": "960x540 CSS px (minimo esperado: 200x120).",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "pass",
+          "detail": "Nenhum erro JavaScript observado.",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        },
+        {
+          "id": "interaction-response",
+          "label": "Resposta visual a interação",
+          "status": "pass",
+          "detail": "Os pixels do canvas mudaram após os comandos permitidos.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "./public/evidences/live-arena-sumo.png"
+      },
+      "interaction": {
+        "executed": true,
+        "responded": true,
+        "actionsCount": 3
+      }
+    },
+    {
+      "id": "robo-labirinto",
+      "name": "Navegação em Labirinto — Simulação 2D",
+      "route": "/simuwatch/simuladores/robo-labirinto/",
+      "criticality": "media",
+      "status": "up",
+      "tested": true,
+      "coverage": "Interação visual",
+      "httpStatus": 200,
+      "durationMs": 2280,
+      "startedAt": "2026-12-11T14:04:58.517Z",
+      "finishedAt": "2026-12-11T14:05:00.796Z",
+      "error": null,
+      "iframe": {
+        "present": false,
+        "visible": false,
+        "src": null,
+        "title": null
+      },
+      "canvas": {
+        "present": true,
+        "visible": true,
+        "inspectable": true,
+        "plausible": true,
+        "source": "page",
+        "width": 960,
+        "height": 540,
+        "x": 160,
+        "y": 76
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "unknown",
+          "detail": "Iframe nao exigido para esta rota; verificacao nao aplicavel.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque o iframe nao existe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "pass",
+          "detail": "Canvas localizado em page.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "pass",
+          "detail": "Canvas visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "pass",
+          "detail": "960x540 CSS px (minimo esperado: 200x120).",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "pass",
+          "detail": "Nenhum erro JavaScript observado.",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        },
+        {
+          "id": "interaction-response",
+          "label": "Resposta visual a interação",
+          "status": "pass",
+          "detail": "Os pixels do canvas mudaram após os comandos permitidos.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "./public/evidences/live-robo-labirinto.png"
+      },
+      "interaction": {
+        "executed": true,
+        "responded": true,
+        "actionsCount": 2
+      }
+    }
+  ]
+}

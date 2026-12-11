@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64" role="img" aria-labelledby="title desc">
+  <title id="title">SimuWatch</title>
+  <desc id="desc">Símbolo de observabilidade com lente e status saudável, ao lado do nome SimuWatch.</desc>
+  <g transform="translate(7 7) scale(.78125)">
+    <rect width="64" height="64" rx="17" fill="#143d2e"/>
+    <path d="M11.5 32c5.2-8.1 12.5-12.5 20.5-12.5S47.3 23.9 52.5 32C47.3 40.1 40 44.5 32 44.5S16.7 40.1 11.5 32Z" fill="none" stroke="#f8fafc" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2"/>
+    <circle cx="32" cy="32" r="7.2" fill="#34d399"/>
+    <circle cx="32" cy="32" r="2.8" fill="#143d2e"/>
+    <circle cx="49" cy="15" r="4.5" fill="#34d399" stroke="#143d2e" stroke-width="2"/>
+  </g>
+  <text x="68" y="40.5" fill="#1e293b" font-family="Inter, Manrope, 'Avenir Next', Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.7">Simu</text>
+  <text x="121.5" y="40.5" fill="#143d2e" font-family="Inter, Manrope, 'Avenir Next', Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.7">Watch</text>
+  <path d="M224 20.5v23" fill="none" stroke="#34d399" stroke-linecap="round" stroke-width="3"/>
+</svg>

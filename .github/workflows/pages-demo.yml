@@ -1,0 +1,79 @@
+name: SimuWatch — GitHub Pages (demonstração)
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'dashboard/**'
+      - 'simuladores/**'
+      - '.github/workflows/pages-demo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar painel demonstrativo
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Instalar dependências
+        working-directory: dashboard
+        run: npm ci
+
+      # O build empacota os JSONs e screenshots versionados em dashboard/public
+      # e copia simuladores/ para dashboard/dist/simuladores/.
+      # Não executa monitor:live; oscilação dos simuladores não bloqueia publicação.
+      - name: Compilar painel e empacotar os dados versionados
+        working-directory: dashboard
+        env:
+          SIMUWATCH_PAGES_REQUIRE_REPORTS: 'true'
+        run: npm run build
+
+      - name: Verificar simuladores próprios no artifact
+        run: |
+          set -euo pipefail
+          test -f dashboard/dist/simuladores/arena-sumo/index.html
+          test -f dashboard/dist/simuladores/robo-labirinto/index.html
+          test -f dashboard/dist/index.html
+          find dashboard/dist/simuladores -type f | sort >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preparar Pages
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: dashboard/dist
+
+  deploy:
+    name: Publicar no GitHub Pages
+    needs: build
+    # O dispatch também só publica quando iniciado a partir de develop.
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

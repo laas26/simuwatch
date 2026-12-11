@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Navegação em Labirinto — Simulação 2D · SimuWatch</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, Manrope, "Segoe UI", Arial, sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        padding: 20px;
+      }
+      header { width: min(960px, 100%); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+      h1 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
+      h1 small { display: block; font-size: 11px; font-weight: 600; color: #94a3b8; letter-spacing: .12em; text-transform: uppercase; }
+      .controls { display: flex; gap: 8px; }
+      button {
+        font: 700 14px/1 inherit;
+        padding: 10px 18px;
+        border-radius: 8px;
+        border: 1px solid #34d399;
+        background: #143d2e;
+        color: #ecfdf5;
+        cursor: pointer;
+        min-width: 56px;
+      }
+      button.secondary { background: transparent; border-color: #475569; color: #cbd5e1; font-weight: 600; }
+      button:hover { filter: brightness(1.15); }
+      button:focus-visible { outline: 3px solid #34d399; outline-offset: 2px; }
+      canvas {
+        width: min(960px, 100%);
+        aspect-ratio: 16 / 9;
+        background: #0b1224;
+        border: 2px solid #143d2e;
+        border-radius: 10px;
+        display: block;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      footer { width: min(960px, 100%); display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #94a3b8; }
+      kbd { background: #1e293b; border: 1px solid #334155; border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; font: 11px/1.4 ui-monospace, monospace; color: #e2e8f0; }
+      .status { margin-left: auto; color: #34d399; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Navegação em Labirinto <small>Simulação 2D · SimuWatch</small></h1>
+      <div class="controls">
+        <button id="forward" type="button" title="Passo à frente">PF</button>
+        <button id="reset" class="secondary" type="button">Reiniciar</button>
+      </div>
+    </header>
+
+    <canvas id="maze" width="960" height="540" aria-label="Labirinto com agente aguardando comandos">
+      Seu navegador não suporta canvas.
+    </canvas>
+
+    <footer>
+      <span><kbd>PF</kbd> passo à frente</span>
+      <span><kbd>↑</kbd> passo à frente</span>
+      <span><kbd>→</kbd> vira à direita</span>
+      <span><kbd>Clique</kbd> posiciona o agente</span>
+      <span class="status" id="status" role="status" aria-live="polite">aguardando</span>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var canvas = document.getElementById('maze');
+        var ctx = canvas.getContext('2d');
+        var forwardButton = document.getElementById('forward');
+        var resetButton = document.getElementById('reset');
+        var statusLabel = document.getElementById('status');
+
+        // 16 colunas x 9 linhas de 60 px = 960 x 540.
+        var LAYOUT = [
+          '################',
+          '#......#.......#',
+          '#.####.#.#####.#',
+          '#.#....#.....#.#',
+          '#.#.######.#.#.#',
+          '#.#........#.#.#',
+          '#S.........#.#.#',
+          '#..........#...#',
+          '################',
+        ];
+        var COLS = LAYOUT[0].length;
+        var ROWS = LAYOUT.length;
+        var CELL = canvas.width / COLS;
+        var DIRECTIONS = [
+          { name: 'leste', dc: 1, dr: 0 },
+          { name: 'sul', dc: 0, dr: 1 },
+          { name: 'oeste', dc: -1, dr: 0 },
+          { name: 'norte', dc: 0, dr: -1 },
+        ];
+        var GOAL = { c: 14, r: 7 };
+
+        var agent;
+        var facing;
+        var steps;
+        var goal;
+
+        function cellAt(c, r) {
+          if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return '#';
+          return LAYOUT[r].charAt(c);
+        }
+
+        function isFloor(c, r) {
+          return cellAt(c, r) !== '#';
+        }
+
+        function findStart() {
+          for (var r = 0; r < ROWS; r += 1) {
+            for (var c = 0; c < COLS; c += 1) {
+              if (LAYOUT[r].charAt(c) === 'S') return { c: c, r: r };
+            }
+          }
+          return { c: 1, r: 1 };
+        }
+
+        function reset() {
+          var start = findStart();
+          agent = { c: start.c, r: start.r };
+          facing = 0;
+          steps = 0;
+          goal = { c: GOAL.c, r: GOAL.r };
+          draw();
+          setStatus('aguardando');
+        }
+
+        function setStatus(text) {
+          statusLabel.textContent = text;
+        }
+
+        function drawFloor() {
+          ctx.fillStyle = '#0b1224';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          for (var r = 0; r < ROWS; r += 1) {
+            for (var c = 0; c < COLS; c += 1) {
+              var x = c * CELL;
+              var y = r * CELL;
+              if (LAYOUT[r].charAt(c) === '#') {
+                ctx.fillStyle = '#143d2e';
+                ctx.fillRect(x, y, CELL, CELL);
+                ctx.fillStyle = 'rgba(52, 211, 153, .18)';
+                ctx.fillRect(x + 6, y + 6, CELL - 12, CELL - 12);
+              } else {
+                ctx.fillStyle = (c + r) % 2 === 0 ? '#111c33' : '#0e1730';
+                ctx.fillRect(x, y, CELL, CELL);
+              }
+            }
+          }
+        }
+
+        function drawGoal() {
+          var x = goal.c * CELL + CELL / 2;
+          var y = goal.r * CELL + CELL / 2;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-11, -11, 22, 22);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-5, -5, 10, 10);
+          ctx.restore();
+        }
+
+        function drawAgent() {
+          var x = agent.c * CELL + CELL / 2;
+          var y = agent.r * CELL + CELL / 2;
+          var direction = DIRECTIONS[facing];
+
+          ctx.save();
+          ctx.translate(x, y);
+
+          ctx.fillStyle = 'rgba(52, 211, 153, .25)';
+          ctx.beginPath();
+          ctx.arc(0, 0, CELL / 2 - 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(0, 0, CELL / 2 - 10, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(direction.dc * 4, direction.dr * 4);
+          ctx.lineTo(direction.dc * (CELL / 2 - 8), direction.dr * (CELL / 2 - 8));
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 13px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('A', 0, 0);
+          ctx.restore();
+        }
+
+        function drawHud() {
+          ctx.fillStyle = 'rgba(148, 163, 184, .92)';
+          ctx.font = '12px ui-monospace, monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(
+            'passos: ' + steps + ' · direção: ' + DIRECTIONS[facing].name + ' · célula: ' + agent.c + ',' + agent.r,
+            16,
+            14,
+          );
+        }
+
+        function draw() {
+          drawFloor();
+          drawGoal();
+          drawAgent();
+          drawHud();
+        }
+
+        function reachedGoal() {
+          return agent.c === goal.c && agent.r === goal.r;
+        }
+
+        function moveForward() {
+          var direction = DIRECTIONS[facing];
+          var nextC = agent.c + direction.dc;
+          var nextR = agent.r + direction.dr;
+          if (!isFloor(nextC, nextR)) {
+            draw();
+            setStatus('parede à frente');
+            return false;
+          }
+          agent.c = nextC;
+          agent.r = nextR;
+          steps += 1;
+          draw();
+          setStatus(reachedGoal() ? 'meta alcançada' : 'passo ' + steps);
+          return true;
+        }
+
+        function turnRight() {
+          facing = (facing + 1) % DIRECTIONS.length;
+          draw();
+          setStatus('virou para ' + DIRECTIONS[facing].name);
+        }
+
+        forwardButton.addEventListener('click', function () {
+          moveForward();
+        });
+
+        resetButton.addEventListener('click', function () {
+          reset();
+        });
+
+        canvas.addEventListener('click', function (event) {
+          var rect = canvas.getBoundingClientRect();
+          var c = Math.floor(((event.clientX - rect.left) / rect.width) * COLS);
+          var r = Math.floor(((event.clientY - rect.top) / rect.height) * ROWS);
+          if (!isFloor(c, r)) {
+            draw();
+            setStatus('parede: posição ignorada');
+            return;
+          }
+          agent.c = c;
+          agent.r = r;
+          draw();
+          setStatus(reachedGoal() ? 'meta alcançada' : 'posicionado em ' + c + ',' + r);
+        });
+
+        window.addEventListener('keydown', function (event) {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          if (event.key === 'ArrowUp') moveForward();
+          else turnRight();
+        });
+
+        reset();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f8f5" />
+    <meta name="description" content="SimuWatch — observabilidade sintética e quality gate para aplicações web interativas e simuladores." />
+    <title>SimuWatch — Observabilidade sintética de simuladores</title>
+    <link rel="icon" href="./public/icon-simuwatch.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo principal</a>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navegação principal">
+        <a class="brand-lockup" href="#inicio" aria-label="SimuWatch — Observabilidade sintética, início">
+          <img src="./public/logo-simuwatch.svg" alt="Marca SimuWatch" />
+          <span class="brand-copy"><strong>Simu<span>WATCH</span></strong><small>OBSERVABILIDADE SINTÉTICA</small></span>
+        </a>
+        <div class="sidebar-mode"><span class="mode-dot"></span><span>PAINEL DE APRESENTAÇÃO</span></div>
+        <nav class="main-nav">
+          <p class="nav-caption">MONITORAMENTO</p>
+          <button class="nav-link is-active" type="button" data-view="overview" aria-current="page">
+            <span class="nav-symbol nav-grid" aria-hidden="true"></span><span>Visão geral</span><span class="nav-arrow">↗</span>
+          </button>
+          <button class="nav-link" type="button" data-view="inventory">
+            <span class="nav-symbol nav-list" aria-hidden="true"></span><span>Simuladores</span><span class="nav-count">02</span>
+          </button>
+          <button class="nav-link" type="button" data-view="runbooks">
+            <span class="nav-symbol nav-book" aria-hidden="true"></span><span>Runbooks</span><span class="nav-count">05</span>
+          </button>
+          <button class="nav-link" type="button" data-view="guide">
+            <span class="nav-symbol nav-guide" aria-hidden="true">?</span><span>Guia</span><span class="nav-arrow">↗</span>
+          </button>
+        </nav>
+        <div class="sidebar-scope">
+          <span class="scope-label">ESCOPO</span>
+          <strong>2 simuladores</strong>
+          <span>2 categorias públicas</span>
+          <div class="scope-rule"></div>
+          <p>Somente leitura<br />Sem token do GitHub<br />Sem dados de estudantes</p>
+        </div>
+        <div class="sidebar-footer"><span class="footer-mark">SIMU</span><span>QUALITY GATE<br /><b>WEB INTERATIVA</b></span></div>
+      </aside>
+
+      <div class="main-shell">
+        <header class="topbar">
+          <div class="breadcrumbs"><span>SimuWatch</span><span class="crumb-separator">/</span><strong>Observabilidade sintética de simuladores</strong></div>
+          <div class="topbar-right">
+            <span class="read-only-pill"><span class="read-only-dot"></span>Sem credenciais · somente leitura</span>
+            <span class="topbar-divider" aria-hidden="true"></span>
+            <span class="topbar-date">OBSERVABILIDADE SINTÉTICA</span>
+          </div>
+        </header>
+
+        <main id="main-content" tabindex="-1">
+          <div id="app" role="region" aria-label="Conteúdo do painel"></div>
+        </main>
+
+        <footer class="page-footer">
+          <span>SimuWatch · observabilidade sintética e quality gate</span>
+          <span>Somente leitura · informações da fonte selecionada</span>
+        </footer>
+      </div>
+    </div>
+    <input id="report-file" class="visually-hidden" type="file" accept=".json,application/json" />
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,117 @@
+name: CI + Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  ci-security:
+    name: Build, Test e Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código-fonte
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detectar projeto Node.js
+        id: node
+        shell: bash
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Nenhum package.json encontrado. Etapas Node serão ignoradas."
+          fi
+
+      - name: Configurar Node.js
+        if: steps.node.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependências
+        if: steps.node.outputs.present == 'true'
+        run: npm ci
+
+      - name: Build / preparação da aplicação
+        if: steps.node.outputs.present == 'true'
+        run: npm run build --if-present
+
+      - name: Testes automatizados
+        if: steps.node.outputs.present == 'true'
+        run: npm test --if-present
+
+      # Verificação de segurança 1: segredos expostos no código/histórico
+      - name: Security Scan 1 - Gitleaks (segredos e credenciais)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # necessário apenas em repositórios de organização
+
+      # Verificação de segurança 2: vulnerabilidades e más configurações
+      - name: Security Scan 2 - Trivy (vulnerabilidades e misconfiguração)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: 1
+
+      - name: Publicar relatório Trivy no GitHub Security (SARIF)
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-fs
+
+      - name: Gerar resumo da execução
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Resultado da Pipeline CI + Security"
+            echo ""
+            echo "- **Repositório:** $GITHUB_REPOSITORY"
+            echo "- **Branch/Ref:** $GITHUB_REF_NAME"
+            echo "- **Commit:** $GITHUB_SHA"
+            echo "- **Execução:** $GITHUB_RUN_ID"
+            echo "- **Data (UTC):** $(date -u +"%Y-%m-%d %H:%M:%S")"
+            echo ""
+            echo "### Etapas"
+            echo "- Checkout: concluído"
+            echo "- Build: executado quando houver package.json"
+            echo "- Testes: executados quando houver script de teste"
+            echo "- Security Scan 1: Gitleaks (segredos/credenciais)"
+            echo "- Security Scan 2: Trivy (vulnerabilidades/misconfiguração)"
+            echo ""
+            echo "### Evidências"
+            echo "- Logs desta execução no GitHub Actions"
+            echo "- Artefato: security-reports"
+            echo "- Alertas SARIF na aba Security > Code scanning (quando aplicável)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload dos relatórios de segurança
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: |
+            trivy-results.sarif
+            gitleaks-results.sarif
+            results.sarif
+          if-no-files-found: ignore

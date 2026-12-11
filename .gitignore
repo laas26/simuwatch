@@ -1,0 +1,26 @@
+# Dependências e artefatos de execução local
+node_modules/
+out/
+test-results/
+playwright-report/
+playwright/.cache/
+*.log
+
+# Saída local do empacotamento do Pages
+/site/
+
+# Compilação TypeScript do painel
+dashboard/dist/
+
+# Ambiente local
+.env
+
+# Relatório local de plano de deploy (nunca versionar)
+/RELATORIO-LOCAL-PAGES.md
+
+# Plano local de melhorias futuras (nunca versionar)
+/TRABALHO-FUTURO.md
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

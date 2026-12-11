@@ -1,0 +1,505 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-11T14:05:14.129Z",
+  "source": "automatic",
+  "target": {
+    "kind": "mock",
+    "baseUrl": "http://127.0.0.1:50220/"
+  },
+  "run": {
+    "id": "demo-1796997910277",
+    "attempt": 1,
+    "trigger": "local",
+    "repository": "local/simuwatch",
+    "commit": "0000000",
+    "branch": "local",
+    "workflow": "demo-scenarios",
+    "startedAt": "2026-12-11T14:05:10.277Z",
+    "finishedAt": "2026-12-11T14:05:14.129Z",
+    "durationMs": 3852
+  },
+  "overallStatus": "degraded",
+  "summary": {
+    "total": 5,
+    "tested": 5,
+    "up": 2,
+    "degraded": 2,
+    "down": 1,
+    "unknown": 0,
+    "checks": {
+      "pass": 23,
+      "fail": 7,
+      "unknown": 11
+    }
+  },
+  "monitors": [
+    {
+      "id": "simulador-saudavel",
+      "name": "Simulador saudável com interação",
+      "route": "/games/2d/arena-sumo/",
+      "criticality": "alta",
+      "status": "up",
+      "tested": true,
+      "coverage": "Interação visual",
+      "httpStatus": 200,
+      "durationMs": 1328,
+      "startedAt": "2026-12-11T14:05:10.333Z",
+      "finishedAt": "2026-12-11T14:05:11.661Z",
+      "error": null,
+      "iframe": {
+        "present": true,
+        "visible": true,
+        "src": "http://127.0.0.1:50220/mock-game.html",
+        "title": "Simulador mock com canvas"
+      },
+      "canvas": {
+        "present": true,
+        "visible": true,
+        "inspectable": true,
+        "plausible": true,
+        "source": "iframe",
+        "width": 640,
+        "height": 360,
+        "x": 16,
+        "y": 116.875
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "pass",
+          "detail": "Elemento iframe localizado.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "pass",
+          "detail": "Iframe visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "pass",
+          "detail": "Canvas localizado em iframe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "pass",
+          "detail": "Canvas visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "pass",
+          "detail": "640x360 CSS px (minimo esperado: 200x120).",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "pass",
+          "detail": "Nenhum erro JavaScript observado.",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        },
+        {
+          "id": "interaction-response",
+          "label": "Resposta visual a interação",
+          "status": "pass",
+          "detail": "Os pixels do canvas mudaram após os comandos permitidos.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "./public/evidences/demo-simulador-saudavel.png"
+      },
+      "interaction": {
+        "executed": true,
+        "responded": true,
+        "actionsCount": 1
+      }
+    },
+    {
+      "id": "canvas-ausente",
+      "name": "Canvas ausente",
+      "route": "/games/2d/canvas-missing/",
+      "status": "up",
+      "tested": true,
+      "coverage": "Iframe",
+      "httpStatus": 200,
+      "durationMs": 593,
+      "startedAt": "2026-12-11T14:05:11.700Z",
+      "finishedAt": "2026-12-11T14:05:12.293Z",
+      "error": null,
+      "iframe": {
+        "present": true,
+        "visible": true,
+        "src": "http://127.0.0.1:50220/mock-no-canvas.html",
+        "title": "Simulador mock sem canvas"
+      },
+      "canvas": {
+        "present": false,
+        "visible": false,
+        "inspectable": true,
+        "plausible": false,
+        "source": "iframe",
+        "width": null,
+        "height": null,
+        "x": null,
+        "y": null
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "pass",
+          "detail": "Elemento iframe localizado.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "pass",
+          "detail": "Iframe visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "unknown",
+          "detail": "Nenhum canvas localizado; a pagina pode nao usar canvas. Isso nao reprova sozinho.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque nao ha canvas.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "unknown",
+          "detail": "Nao avaliado porque nao ha canvas.",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "pass",
+          "detail": "Nenhum erro JavaScript observado.",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "./public/evidences/demo-canvas-ausente.png"
+      }
+    },
+    {
+      "id": "canvas-oculto",
+      "name": "Canvas oculto",
+      "route": "/games/2d/canvas-hidden/",
+      "status": "degraded",
+      "tested": true,
+      "coverage": "Renderização",
+      "httpStatus": 200,
+      "durationMs": 600,
+      "startedAt": "2026-12-11T14:05:12.332Z",
+      "finishedAt": "2026-12-11T14:05:12.932Z",
+      "error": "Canvas existe, mas nao esta visivel.",
+      "iframe": {
+        "present": true,
+        "visible": true,
+        "src": "http://127.0.0.1:50220/mock-hidden-canvas.html",
+        "title": "Simulador mock com canvas oculto"
+      },
+      "canvas": {
+        "present": true,
+        "visible": false,
+        "inspectable": true,
+        "plausible": false,
+        "source": "iframe",
+        "width": null,
+        "height": null,
+        "x": null,
+        "y": null
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "pass",
+          "detail": "Elemento iframe localizado.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "pass",
+          "detail": "Iframe visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "pass",
+          "detail": "Canvas localizado em iframe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "fail",
+          "detail": "Canvas existe, mas nao esta visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "fail",
+          "detail": "0x0 CSS px (minimo esperado: 200x120).",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "pass",
+          "detail": "Nenhum erro JavaScript observado.",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "./public/evidences/demo-canvas-oculto.png"
+      }
+    },
+    {
+      "id": "erro-console",
+      "name": "Erro JavaScript",
+      "route": "/games/2d/console-error/",
+      "status": "degraded",
+      "tested": true,
+      "coverage": "Catálogo",
+      "httpStatus": 200,
+      "durationMs": 555,
+      "startedAt": "2026-12-11T14:05:12.971Z",
+      "finishedAt": "2026-12-11T14:05:13.526Z",
+      "error": "Nenhum iframe localizado na pagina.",
+      "iframe": {
+        "present": false,
+        "visible": false,
+        "src": null,
+        "title": null
+      },
+      "canvas": {
+        "present": false,
+        "visible": false,
+        "inspectable": true,
+        "plausible": false,
+        "source": "none",
+        "width": null,
+        "height": null,
+        "x": null,
+        "y": null
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "fail",
+          "detail": "Nenhum iframe localizado na pagina.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque o iframe nao existe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "unknown",
+          "detail": "Nenhum canvas localizado; a pagina pode nao usar canvas. Isso nao reprova sozinho.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque nao ha canvas.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "unknown",
+          "detail": "Nao avaliado porque nao ha canvas.",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "fail",
+          "detail": "erro JavaScript mock",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "./public/evidences/demo-erro-console.png"
+      }
+    },
+    {
+      "id": "erro-http",
+      "name": "Falha HTTP",
+      "route": "/games/2d/broken/",
+      "status": "down",
+      "tested": true,
+      "coverage": "Não declarada",
+      "httpStatus": 500,
+      "durationMs": 534,
+      "startedAt": "2026-12-11T14:05:13.563Z",
+      "finishedAt": "2026-12-11T14:05:14.097Z",
+      "error": "HTTP 500",
+      "iframe": {
+        "present": false,
+        "visible": false,
+        "src": null,
+        "title": null
+      },
+      "canvas": {
+        "present": false,
+        "visible": false,
+        "inspectable": true,
+        "plausible": false,
+        "source": "none",
+        "width": null,
+        "height": null,
+        "x": null,
+        "y": null
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "fail",
+          "detail": "500",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "fail",
+          "detail": "Nenhum iframe localizado na pagina.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque o iframe nao existe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "unknown",
+          "detail": "Nenhum canvas localizado; a pagina pode nao usar canvas. Isso nao reprova sozinho.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque nao ha canvas.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "unknown",
+          "detail": "Nao avaliado porque nao ha canvas.",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "fail",
+          "detail": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "./public/evidences/demo-erro-http.png"
+      }
+    }
+  ]
+}

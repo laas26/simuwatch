@@ -273,6 +273,23 @@ function approvedGameUrl(raw: string | null | undefined): string | null {
   }
 }
 
+// Rota publica do simulador no GitHub Pages. So caminhos relativos do proprio
+// painel sao aceitos, de modo que o link aberto em nova aba nunca saia da
+// origem publicada (https://laas26.github.io/simuwatch/).
+function simulatorPlayUrl(id: string): string | null {
+  const route = CATALOG.find((game) => game.id === id)?.route ?? null;
+  return route && ((route.startsWith('/') && !route.startsWith('//')) || route.startsWith('https://')) ? route : null;
+}
+
+// Link discreto "Abrir simulador" usado nos cartoes da visao geral e na ficha
+// de cada simulador, para que o visitante jogue os dois direto pelo painel.
+function simulatorOpenLink(id: string, className: string, name?: string): string {
+  const href = simulatorPlayUrl(id);
+  if (!href) return '';
+  const label = name ? ` aria-label="Abrir ${escapeHtml(name)} em nova aba"` : '';
+  return `<a class="${className}" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"${label}>Abrir simulador <span aria-hidden="true">↗</span></a>`;
+}
+
 function safeHttpsUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   try {
@@ -479,7 +496,8 @@ function monitorExecutionGallery(): string {
         : 'Interação não configurada';
       return `<article class="execution-card"><div class="execution-card-heading"><div><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(dateLabel(entry.finishedAt))} · HTTP ${entry.httpStatus ?? '—'}</small></div><div class="execution-card-status">${statusPill(entry.status)}${criticalityChip(entry.criticality)}</div></div>
         ${screenshot ? `<a class="execution-image-link" href="${escapeHtml(screenshot)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(screenshot)}" alt="Screenshot de ${escapeHtml(entry.name)}" loading="lazy"><span>Abrir screenshot ↗</span></a>` : '<div class="execution-image-missing">Screenshot não disponível nesta execução.</div>'}
-        <p class="execution-card-meta">${escapeHtml(interaction)}</p></article>`;
+        <p class="execution-card-meta">${escapeHtml(interaction)}</p>
+        ${simulatorOpenLink(entry.id, 'execution-card-open', entry.name)}</article>`;
     }).join('')}</div>
   </section>`;
 }
@@ -690,7 +708,7 @@ function simulatorDetail(row: DashboardRow): string {
     : `<div class="empty-state detail-empty"><strong>${state.source === 'demo' ? 'Nenhuma evidência real nesta demonstração' : 'Nenhum caso associado a este simulador'}</strong><span>${state.source === 'demo' ? 'Importe o JSON do workflow para ver resultados e anexos reais.' : 'Confirme o título do teste e a anotação de cobertura no relatório.'}</span></div>`;
 
   return `<section class="detail-panel" id="simulator-detail">
-    <div class="detail-header"><div><p class="eyebrow">FICHA DO SIMULADOR</p><h3>${escapeHtml(row.name)}</h3><p>${escapeHtml(row.category)} <span>·</span> ${escapeHtml(row.format)}</p></div><div class="detail-header-actions"><div class="detail-status">${statusPill(row.status)}${criticalityChip(row.criticality)}</div><button class="icon-button" type="button" data-action="close-detail" aria-label="Fechar detalhes">×</button></div></div>
+    <div class="detail-header"><div><p class="eyebrow">FICHA DO SIMULADOR</p><h3>${escapeHtml(row.name)}</h3><p>${escapeHtml(row.category)} <span>·</span> ${escapeHtml(row.format)}</p></div><div class="detail-header-actions"><div class="detail-status">${statusPill(row.status)}${criticalityChip(row.criticality)}</div>${simulatorOpenLink(row.id, 'detail-open-simulator', row.name)}<button class="icon-button" type="button" data-action="close-detail" aria-label="Fechar detalhes">×</button></div></div>
     ${state.source === 'demo' ? '<div class="demo-detail-note"><b>DEMONSTRAÇÃO</b> Os estados abaixo são exemplos. Nenhuma falha real foi observada.</div>' : ''}
     ${state.source === 'monitor' ? '<div class="demo-detail-note monitor-detail-note"><b>MONITOR AUTOMÁTICO</b> Presença, visibilidade e dimensões não provam a lógica interna do jogo.</div>' : ''}
     ${state.source === 'monitor' ? monitorDetailFacts(row) : ''}

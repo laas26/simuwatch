@@ -1,4 +1,4 @@
-# Guia de Contribuição — SimuWatch
+# Guia de Contribuição
 
 Obrigado pelo interesse em contribuir com o **SimuWatch**! Para manter o histórico de versões organizado, legível e consistente, siga as diretrizes abaixo em todas as alterações.
 
@@ -47,3 +47,7 @@ Nunca faça alterações diretamente nas branches principais (`main` ou `develop
   1. Garanta que todos os commits da branch seguem o padrão `prefixo: descrição em pt-BR`.
   2. Execute a validação local (`npm run build`, `npm run typecheck` e `npm test`) e confirme que nenhum teste quebrou.
   3. Descreva claramente no corpo do PR o que foi alterado e, em mudanças visuais, anexe um print de antes/depois.
+
+### Estratégia de Merge
+* **Para a branch `develop`:** Utilize sempre **Squash and merge** para manter o histórico linear e limpo.
+* **Para a branch `main`:** Utilize sempre **Create a merge commit** (merge normal) para preservar os registros individuais de cada contribuição.

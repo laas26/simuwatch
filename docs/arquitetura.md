@@ -71,7 +71,10 @@ Um iframe cross-origin pode ser detectado como elemento da página, mas seu DOM 
 
 - **JSON versionado antes de banco de dados:** os resultados são portáveis, revisáveis em diff e fáceis de validar. Quando a persistência é habilitada, o histórico é imutável em <code>history/AAAA/MM/DD/&lt;run-id&gt;-&lt;tentativa&gt;.json</code>; <code>latest.json</code> e <code>index.json</code> são derivados. O projeto não precisa de banco para apresentar o protótipo ou investigar execuções.
 - **Painel estático:** HTML, CSS, TypeScript compilado, JSON e PNGs são suficientes para a apresentação. Não há backend nem credenciais no navegador; caminhos relativos permitem servir o painel sob subcaminhos como <code>/simuwatch/</code>.
+- **Sem Docker:** o produto é HTML, CSS, TypeScript compilado, JSON e PNGs, sem estado nem serviço para containerizar; um container só acrescentaria uma etapa de build sem ganho operacional.
+- **GitHub Pages:** hospedagem estática gratuita e na mesma origem dos simuladores, sob o subcaminho <code>/simuwatch/</code>, sem backend para manter.
 - **Caixa-preta:** o Playwright mede sinais disponíveis a um visitante público. A mudança de pixels após uma ação confirma resposta visual observada, não a regra ou o resultado correto do jogo.
+- **Playwright:** a mesma ferramenta navega como um visitante, inspeciona <code>iframe</code>, <code>canvas</code> e console e também executa os testes E2E do projeto, evitando uma segunda dependência de automação.
 - **Isolamento de mocks:** cenários mock são atendidos por um servidor local em <code>127.0.0.1</code>, sem usar produção.
 - **Gates separados:** <code>pages-demo.yml</code> compila assets versionados e contém um job de deploy para <code>develop</code>. <code>synthetic-monitor.yml</code> separa execução, persistência e publicação de dados reais atrás de variáveis explícitas. A configuração da esteira não substitui autorização escrita para acessar ou publicar conteúdo.
 

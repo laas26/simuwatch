@@ -100,6 +100,10 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 - [Guia de Contribuição](CONTRIBUTING.md)
 - [Licença MIT](LICENSE)
 
+## Equipe
+
+<a href="https://github.com/laas26"><img src="https://github.com/laas26.png" width="48" alt="@laas26"></a> [@laas26](https://github.com/laas26) &nbsp; <a href="https://github.com/ivan-teotonio"><img src="https://github.com/ivan-teotonio.png" width="48" alt="@ivan-teotonio"></a> [@ivan-teotonio](https://github.com/ivan-teotonio) &nbsp; <a href="https://github.com/MdSFelpe"><img src="https://github.com/MdSFelpe.png" width="48" alt="@MdSFelpe"></a> [@MdSFelpe](https://github.com/MdSFelpe) &nbsp; <a href="https://github.com/iKazuh"><img src="https://github.com/iKazuh.png" width="48" alt="@iKazuh"></a> [@iKazuh](https://github.com/iKazuh)
+
 ---
 
 <p align="center"><strong>SimuWatch</strong> · Observabilidade sintética de simuladores</p>

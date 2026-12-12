@@ -89,6 +89,7 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 │   └── robo-labirinto/             # Aplicação canvas própria: Navegação em Labirinto
 ├── schemas/                        # Contratos JSON Schema versionados
 ├── AGENTS.md                       # Regras e invariantes para agentes de código
+├── CHANGELOG.md                    # Histórico de versões do projeto
 ├── CONTRIBUTING.md                 # Padrões de commits, branches e Pull Requests
 ├── LICENSE                         # Licença MIT
 ├── README.md                       # Visão geral e guia rápido de execução
@@ -99,6 +100,7 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 - [Como Adicionar um Simulador](docs/como-adicionar-simulador.md)
 - [Runbooks de Resposta a Incidentes](docs/runbooks.md)
 - [PRD da Fase 2](docs/prd-fase-2.md)
+- [Changelog](CHANGELOG.md)
 - [Guia de Contribuição](CONTRIBUTING.md)
 - [Licença MIT](LICENSE)
 

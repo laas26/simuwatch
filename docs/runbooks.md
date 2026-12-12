@@ -24,7 +24,7 @@ O script <code>read-status.ts</code> marca a execução como falha se qualquer m
 
 | Status | Sinais típicos no JSON | Próxima verificação |
 | --- | --- | --- |
-| <code>down</code> | Erro de navegação, ausência de resposta HTTP ou HTTP fora de 200–399 | Confira a origem autorizada, o caminho, DNS/TLS e status da rota no período. Se necessário, compare com uma execução posterior autorizada. |
+| <code>down</code> | Erro de navegação, ausência de resposta HTTP ou HTTP fora de 200-399 | Confira a origem autorizada, o caminho, DNS/TLS e status da rota no período. Se necessário, compare com uma execução posterior autorizada. |
 | <code>degraded</code> | HTTP respondeu, mas iframe/canvas obrigatório ausente ou oculto, canvas inválido, erro de console, interação sem resposta confirmada ou falha na captura esperada | Leia cada item de <code>checks</code>, depois <code>iframe</code>, <code>canvas</code> e <code>interaction</code>. Verifique se o requisito configurado continua correto e se a tela exige um início diferente. |
 | <code>unknown</code> | <code>tested: false</code> ou resultado global sem dados suficientes para classificar a rota | Descubra se a execução foi bloqueada, se o iframe é cross-origin ou se o teste não chegou ao elemento. Preserve <code>unknown</code>; não o reclassifique como saudável sem nova evidência. |
 | <code>up</code> | Requisitos configurados atendidos | O resultado confirma apenas os sinais observados nesta execução, não o funcionamento de todas as regras do jogo. |

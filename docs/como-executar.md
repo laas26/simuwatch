@@ -1,4 +1,4 @@
-# Como executar — guia completo
+# Como executar - guia completo
 
 O `README.md` mantém apenas o bloco de início rápido. Este guia reúne todos os comandos: testes, cenários demonstrativos, painel local, modo live autorizado e execução em loopback.
 

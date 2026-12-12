@@ -9,13 +9,13 @@ Obrigado pelo interesse em contribuir com o **SimuWatch**! Para manter o histór
 Todas as mensagens de commit devem utilizar os **prefixos padrão em inglês**, seguidos obrigatoriamente de uma descrição clara em **Português do Brasil (pt-BR)**. Não utilize outros idiomas após o prefixo.
 
 ### Prefixos permitidos
-* `feat:` — Nova funcionalidade (ex.: `feat: adiciona gerador visual de allowlist no painel`)
-* `fix:` — Correção de bug ou falha visual (ex.: `fix: corrige alinhamento dos botões no cabeçalho mobile`)
-* `style:` — Ajustes de formatação, CSS ou layout sem alterar lógica (ex.: `style: remove marcador estático da faixa inferior do banner`)
-* `docs:` — Alterações apenas na documentação (ex.: `docs: adiciona guia de contribuição ao repositório`)
-* `refactor:` — Refatoração de código sem mudar comportamento externo (ex.: `refactor: simplifica validação de URLs no parser`)
-* `test:` — Criação ou ajuste de testes unitários ou E2E (ex.: `test: adiciona validação de schema para o modal de configuração`)
-* `chore:` — Tarefas de manutenção, dependências ou build (ex.: `chore: atualiza scripts de cópia de assets do painel`)
+* `feat:` - Nova funcionalidade (ex.: `feat: adiciona gerador visual de allowlist no painel`)
+* `fix:` - Correção de bug ou falha visual (ex.: `fix: corrige alinhamento dos botões no cabeçalho mobile`)
+* `style:` - Ajustes de formatação, CSS ou layout sem alterar lógica (ex.: `style: remove marcador estático da faixa inferior do banner`)
+* `docs:` - Alterações apenas na documentação (ex.: `docs: adiciona guia de contribuição ao repositório`)
+* `refactor:` - Refatoração de código sem mudar comportamento externo (ex.: `refactor: simplifica validação de URLs no parser`)
+* `test:` - Criação ou ajuste de testes unitários ou E2E (ex.: `test: adiciona validação de schema para o modal de configuração`)
+* `chore:` - Tarefas de manutenção, dependências ou build (ex.: `chore: atualiza scripts de cópia de assets do painel`)
 
 ### Commits com descrição detalhada (corpo do commit)
 Para alterações com múltiplos detalhes técnicos ou decisões importantes, utilize **título + linha em branco + corpo explicativo** (em português):

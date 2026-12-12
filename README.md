@@ -12,8 +12,8 @@ Os dois alvos monitorados são aplicações próprias publicadas junto com o pai
 
 | Simulador | Rota | Início |
 | --- | --- | --- |
-| Arena de Robôs — Simulação 2D | `/simuwatch/simuladores/arena-sumo/` | botão **Iniciar** |
-| Navegação em Labirinto — Simulação 2D | `/simuwatch/simuladores/robo-labirinto/` | botão **PF** |
+| Arena de Robôs - Simulação 2D | `/simuwatch/simuladores/arena-sumo/` | botão **Iniciar** |
+| Navegação em Labirinto - Simulação 2D | `/simuwatch/simuladores/robo-labirinto/` | botão **PF** |
 
 O código-fonte dessas aplicações fica em `simuladores/` e é copiado para `dashboard/dist/simuladores/` no build, na mesma origem do painel.
 
@@ -49,7 +49,7 @@ npm test                                              # typecheck + unit + E2E
 npm run dashboard:serve                               # http://127.0.0.1:4174/dashboard/ (Ctrl+C encerra)
 ```
 
-Comandos detalhados — **modo live autorizado**, **loopback local**, **PowerShell** e **quality gate** — estão no guia [Como Executar (completo)](docs/como-executar.md).
+Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell** e **quality gate** - estão no guia [Como Executar (completo)](docs/como-executar.md).
 
 ## Tecnologias
 

@@ -74,3 +74,18 @@ Um iframe cross-origin pode ser detectado como elemento da página, mas seu DOM 
 - **Caixa-preta:** o Playwright mede sinais disponíveis a um visitante público. A mudança de pixels após uma ação confirma resposta visual observada, não a regra ou o resultado correto do jogo.
 - **Isolamento de mocks:** cenários mock são atendidos por um servidor local em <code>127.0.0.1</code>, sem usar produção.
 - **Gates separados:** <code>pages-demo.yml</code> compila assets versionados e contém um job de deploy para <code>develop</code>. <code>synthetic-monitor.yml</code> separa execução, persistência e publicação de dados reais atrás de variáveis explícitas. A configuração da esteira não substitui autorização escrita para acessar ou publicar conteúdo.
+
+## Limitações
+
+- Sem alertas: nada é enviado quando um check reprova; alguém precisa executar o fluxo ou abrir o painel para perceber a falha.
+- Sem backend, banco ou autenticação: o estado vive em arquivos JSON versionados; não há API para consumir os resultados.
+- Sem medição de performance nem regressão visual: os checks verificam disponibilidade e resposta, não tempo de resposta nem comparação de imagens entre execuções.
+- Relatórios e evidências no painel são de execuções passadas e não representam o estado atual dos simuladores.
+
+## Evoluções futuras
+
+Se o projeto for continuado em uma próxima fase, os três próximos passos seriam:
+
+- **Alertas proativos:** notificação em tempo real por webhooks para Slack, Discord e e-mail sempre que uma aplicação crítica falhar.
+- **Histórico temporal:** gráficos de disponibilidade (SLA) e tempo de resposta ao longo das semanas.
+- **Onboarding assistido:** assistente inteligente com validação de propriedade de domínio (registro DNS ou arquivo de verificação) para que o dono da aplicação gere seus próprios testes com segurança.

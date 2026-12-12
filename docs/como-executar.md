@@ -7,6 +7,15 @@ O `README.md` mantém apenas o bloco de início rápido. Este guia reúne todos 
 > [!IMPORTANT]
 > Os comandos do modo **live** só devem ser usados depois de autorização escrita do responsável, com allowlist correspondente, alvos em HTTPS e a variável `SIMUWATCH_MONITOR_LIVE_ENABLED=true`. Uma entrada na allowlist, por si só, não comprova autorização. Consulte [SECURITY.md](../SECURITY.md).
 
+**Neste guia**
+
+- [Testes e cenários demonstrativos](#testes-e-cenários-demonstrativos)
+- [Painel local](#painel-local)
+- [Monitoramento live autorizado](#monitoramento-live-autorizado)
+- [Execução local do modo live (somente loopback)](#execução-local-do-modo-live-somente-loopback)
+- [Comandos principais](#comandos-principais)
+- [Ver também](#ver-também)
+
 ## Testes e cenários demonstrativos
 
 Os cenários mock usam somente `127.0.0.1` e não consultam a allowlist live.

@@ -8,6 +8,8 @@
 
 O **SimuWatch** é um monitor sintético de caixa-preta para simuladores educacionais públicos. O Playwright verifica rotas explicitamente configuradas, observa sinais HTTP, `iframe`, `canvas` e console, executa apenas interações declaradas e produz resultados JSON validados por schema. O painel é estático e pode ser apresentado sem acesso ao código-fonte dos simuladores.
 
+**Por que existe:** simuladores costumam ser apresentados ao vivo sem nenhum sinal de saúde: se a página falha no meio da demonstração, isso só é descoberto na hora. E como o simulador é caixa-preta, sem acesso ao código-fonte para testar por dentro, a verificação precisa acontecer de fora, do mesmo jeito que um visitante veria.
+
 Os dois alvos monitorados são aplicações próprias publicadas junto com o painel:
 
 | Simulador | Rota | Início |

@@ -77,7 +77,8 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 │   ├── arquitetura.md              # Fluxo de dados, regras e decisões técnicas
 │   ├── como-adicionar-simulador.md # Guia para cadastrar novos simuladores
 │   ├── como-executar.md            # Guia completo de comandos de execução
-│   └── runbooks.md                 # Procedimentos de resposta a incidentes
+│   ├── runbooks.md                 # Procedimentos de resposta a incidentes
+│   └── prd-fase-2.md               # Requisitos da próxima fase
 ├── monitoracao/
 │   ├── config/                     # Allowlist de hosts e rotas autorizadas
 │   ├── lib/                        # Checks (HTTP, iframe, canvas) e validação Ajv
@@ -97,6 +98,7 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 - [Arquitetura do Projeto](docs/arquitetura.md)
 - [Como Adicionar um Simulador](docs/como-adicionar-simulador.md)
 - [Runbooks de Resposta a Incidentes](docs/runbooks.md)
+- [PRD da Fase 2](docs/prd-fase-2.md)
 - [Guia de Contribuição](CONTRIBUTING.md)
 - [Licença MIT](LICENSE)
 

@@ -18,7 +18,7 @@ Os dois alvos monitorados são aplicações próprias publicadas junto com o pai
 O código-fonte dessas aplicações fica em `simuladores/` e é copiado para `dashboard/dist/simuladores/` no build, na mesma origem do painel.
 
 > [!NOTE]
-> O repositório contém relatórios e screenshots versionados em `dashboard/public/`; eles registram uma execução e não garantem disponibilidade atual. O workflow `pages-demo.yml` está configurado para compilar e acionar o deploy demonstrativo em pushes na branch `develop` que alterem `dashboard/**` ou o próprio workflow (ou por dispatch em `develop`), mas a URL pública depende das configurações do GitHub. Execuções live exigem escopo autorizado, HTTPS, allowlist correspondente e a variável `SIMUWATCH_MONITOR_LIVE_ENABLED=true`. Uma entrada na allowlist, por si só, não comprova autorização.
+> Relatórios e screenshots em `dashboard/public/` registram uma execução específica e não garantem disponibilidade atual. Execuções live exigem autorização, allowlist e HTTPS: veja a [Política de Segurança](SECURITY.md).
 
 [![Prévia do painel SimuWatch](docs/screenshots/dashboard-preview.png)](https://laas26.github.io/simuwatch/#inicio)
 
@@ -92,12 +92,10 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 └── SECURITY.md                     # Política de segurança e limites operacionais
 ```
 
-- [Como Executar (guia completo)](docs/como-executar.md)
 - [Arquitetura do Projeto](docs/arquitetura.md)
 - [Como Adicionar um Simulador](docs/como-adicionar-simulador.md)
 - [Runbooks de Resposta a Incidentes](docs/runbooks.md)
 - [Guia de Contribuição](CONTRIBUTING.md)
-- [Política de Segurança](SECURITY.md)
 - [Licença MIT](LICENSE)
 
 ---

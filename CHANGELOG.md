@@ -4,6 +4,12 @@ Todas as mudanças notáveis do SimuWatch são registradas neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 o versionamento segue o [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## 1.0.1 - 2026-12-13
+
+### Corrigido
+
+- O job de monitoramento do GitHub Actions repassa agora `SIMUWATCH_MONITOR_LIVE_ENABLED` ao executar o coletor: a pré-checagem escolhia o modo live, mas o step não levava a variável no `env` e o `run-monitor.ts` bloqueava a execução, terminando a run sem `out/result.json`. Com a correção, o monitoramento agendado monitora os dois simuladores próprios (`arena-sumo` e `robo-labirinto`), persiste o histórico na branch `monitor-data` e publica os resultados no Pages.
+
 ## 1.0.0 - 2026-12-12
 
 Versão inicial da plataforma de monitoramento sintético.

@@ -3,8 +3,9 @@ name: SimuWatch — monitoramento sintético
 # Este workflow é somente leitura contra os sites públicos. O job `test` usa
 # apenas mocks e roda no schedule/dispatch; já o monitoramento live, a publicação
 # e o deploy NÃO são executados automaticamente enquanto as variáveis de liberação
-# estiverem ausentes/falsas. A allowlist live está vazia; o deploy de resultados
-# reais segue bloqueado. O painel cenográfico usa pages-demo.yml separadamente.
+# estiverem ausentes/falsas. A allowlist live contém as rotas autorizadas dos
+# simuladores próprios; o deploy de resultados reais segue travado pelas
+# variáveis de liberação. O painel cenográfico usa pages-demo.yml separadamente.
 #
 # Variáveis necessárias (Settings > Secrets and variables > Actions > Variables):
 #   SIMUWATCH_MONITOR_LIVE_ENABLED=true           libera o modo live
@@ -275,6 +276,10 @@ jobs:
         working-directory: monitoracao
         env:
           SIMUWATCH_MONITOR_MODE: ${{ needs.preflight.outputs.mode }}
+          # O run-monitor.ts valida a liberação no próprio ambiente: sem esta
+          # variável ele bloqueia o modo live mesmo quando a pré-checagem já
+          # escolheu o modo (gate e execução precisam ver a mesma trava).
+          SIMUWATCH_MONITOR_LIVE_ENABLED: ${{ vars.SIMUWATCH_MONITOR_LIVE_ENABLED }}
           SIMUWATCH_MONITOR_BASE_URL: ${{ vars.SIMUWATCH_MONITOR_BASE_URL }}
           SIMUWATCH_MONITOR_TIMEOUT_MS: ${{ vars.SIMUWATCH_MONITOR_TIMEOUT_MS }}
         run: npx tsx scripts/run-monitor.ts --mode "$SIMUWATCH_MONITOR_MODE" --out out/result.json

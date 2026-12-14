@@ -3,6 +3,7 @@ import type { CatalogGame } from './data.js';
 import {
   adaptMonitorResult,
   isMonitorStale,
+  MONITOR_SCHEMA_VERSION,
   validateMonitorIndex,
   validateMonitorPayload,
 } from './monitor-adapter.js';
@@ -10,6 +11,7 @@ import type {
   AdaptedMonitor,
   CanvasInfo,
   IframeInfo,
+  MonitorEntry,
   MonitorIndex,
   MonitorSimulator,
   StaleInfo,
@@ -79,6 +81,10 @@ interface AppState {
   monitorError: string | null;
   monitorStale: StaleInfo | null;
   monitorLoadedAt: string | null;
+  // Vista de impressão dedicada (1.1.0): preview do relatório em vez do painel.
+  printPreview: boolean;
+  // Tour guiado (1.1.0): passo atual do spotlight; null = tour inativo.
+  tourStep: number | null;
 }
 
 const state: AppState = {
@@ -101,6 +107,8 @@ const state: AppState = {
   monitorError: null,
   monitorStale: null,
   monitorLoadedAt: null,
+  printPreview: false,
+  tourStep: null,
 };
 
 interface StatusDetail {
@@ -372,21 +380,34 @@ function sourceBanner(): string {
   </section>`;
 }
 
+// Entrada do tour guiado (1.1.0): um único percurso (vistas + fluxos)
+// com entrada apenas na vista Guia, onde ele também é apresentado.
+const tourButton = '<button class="button button-secondary" type="button" data-action="start-tour">Fazer tour</button>';
+
 function actionButtons(): string {
   const currentMonitor = activeMonitor();
   const viewingLive = state.source === 'monitor' && currentMonitor?.target.kind === 'live' && state.monitorView === 'automatic';
   const viewingMock = state.source === 'monitor' && currentMonitor?.target.kind === 'mock' && state.monitorView === 'mock';
-  const mockToggle = !viewingMock
-    ? '<button class="button button-secondary" type="button" data-action="use-mock">Cenários mock</button>'
-    : '';
+  // Botão de demonstração (1.1.0): só carrega os cenários mock e some
+  // quando já se está neles. A amostra cenográfica deixou de ser um modo
+  // selecionável — ela permanece apenas como fallback quando não há
+  // resultado publicado. O caminho de volta a partir dos cenários mock ou
+  // de um arquivo importado é "Execução real" (quando há resultado
+  // publicado) ou recarregar a página.
+  const demoToggle = viewingMock
+    ? ''
+    : '<button class="button button-secondary" type="button" data-action="use-mock">Cenários mock</button>';
   const liveToggle = state.monitor && !viewingLive
     ? '<button class="button button-secondary" type="button" data-action="use-live">Execução real</button>'
     : '';
   const reload = viewingLive
     ? '<button class="button button-secondary" type="button" data-action="reload-monitor">Atualizar execução</button>'
     : '';
-  const reset = state.source === 'monitor' || state.source === 'imported'
-    ? '<button class="button button-secondary" type="button" data-action="reset-demo">Amostra cenográfica</button>'
+  // Exportação de PDF (1.1.0): sai pela impressão do próprio navegador,
+  // sem backend. Fica só na aba Simuladores, onde está a lista completa
+  // que a folha do relatório resume.
+  const exportPdf = state.view === 'inventory'
+    ? '<button class="button button-secondary" type="button" data-action="export-pdf">Exportar PDF</button>'
     : '';
   // Gerador de allowlist: ação secundária que abre o modal estático do
   // index.html; fica no fim da linha para não deslocar os demais botões.
@@ -396,7 +417,7 @@ function actionButtons(): string {
       <button class="button button-primary" type="button" data-action="open-import" aria-describedby="import-formats"><span class="button-icon" aria-hidden="true">＋</span>Importar arquivo</button>
       <span class="import-hint" id="import-formats">Relatório Playwright ou resultado do monitor (.json)</span>
     </div>
-    ${mockToggle}${liveToggle}${reload}${reset}${configGenerator}
+    ${demoToggle}${liveToggle}${reload}${exportPdf}${configGenerator}
   </div>`;
 }
 
@@ -418,7 +439,7 @@ function pageHeading(): string {
   const isGuide = state.view === 'guide';
   return `<section class="page-heading">
     <div><p class="eyebrow">${eyebrow} <span class="eyebrow-slash">/</span> SIMUWATCH</p><h1>${title}</h1><p class="page-description">${description}</p></div>
-    ${isGuide ? '' : actionButtons()}
+    ${isGuide ? `<div class="heading-actions">${tourButton}</div>` : actionButtons()}
   </section>${isGuide ? '' : sourceBanner()}`;
 }
 
@@ -474,18 +495,22 @@ function monitorHistoryMarkup(): string {
   </section>`;
 }
 
+// Caminho de evidência aceito pelo painel: só PNGs da pasta pública ou do
+// out/ do coletor, sempre em referência relativa válida no Pages. Usado
+// pela galeria de execução e pela vista de impressão (1.1.0).
+function evidenceUrl(rawPath: string | undefined): string | null {
+  if (!rawPath) return null;
+  if (/^\.\/public\/evidences\/[A-Za-z0-9._-]+\.png$/.test(rawPath)) return rawPath;
+  if (/^monitoracao\/out\/evidences\/[A-Za-z0-9._-]+\.png$/.test(rawPath)) return `../${rawPath}`;
+  return null;
+}
+
 function monitorExecutionGallery(): string {
   const monitor = activeMonitor();
   if (state.source !== 'monitor' || !monitor) return '';
   const entries = monitor.monitors;
   if (!entries.length) return '';
   const isMock = monitor.target.kind === 'mock';
-  const evidenceUrl = (rawPath: string | undefined): string | null => {
-    if (!rawPath) return null;
-    if (/^\.\/public\/evidences\/[A-Za-z0-9._-]+\.png$/.test(rawPath)) return rawPath;
-    if (/^monitoracao\/out\/evidences\/[A-Za-z0-9._-]+\.png$/.test(rawPath)) return `../${rawPath}`;
-    return null;
-  };
   return `<section class="panel execution-gallery" aria-label="${isMock ? 'Resultados dos cenários mock' : 'Execução real mais recente'}">
     <div class="panel-heading"><div><p class="eyebrow">${isMock ? 'DEMONSTRAÇÃO' : 'EVIDÊNCIAS REAIS'}</p><h3>${isMock ? 'Cenários mock' : 'Última execução real'}</h3></div><span class="panel-stamp">${entries.length} SIMULADOR(ES)</span></div>
     <p class="panel-subtitle">${isMock ? 'Estados e capturas produzidos nos cenários locais de demonstração.' : `Executado em ${escapeHtml(dateLabel(monitor.generatedAt))}. As imagens abaixo pertencem a esta execução.`}</p>
@@ -834,7 +859,229 @@ function renderGuide(): string {
     </section>`;
 }
 
+// Rodapé da folha de impressão (1.1.0): invisível na tela, aparece só
+// no PDF gerado pelo navegador. Ele identifica a fonte dos dados e, quando
+// forem resultados do monitor, carimba o schemaVersion do contrato. Uma
+// amostra demonstrativa nunca imprime contrato nem execução real.
+function printFooter(): string {
+  const monitor = activeMonitor();
+  const source = state.source === 'monitor'
+    ? monitor?.target.kind === 'mock' ? 'cenários mock locais' : 'execução real'
+    : state.source === 'imported' ? 'arquivo importado nesta sessão' : 'amostra demonstrativa';
+  const contract = state.source === 'monitor'
+    ? `contrato de resultados schemaVersion ${MONITOR_SCHEMA_VERSION}`
+    : null;
+  const when = state.source === 'monitor' && monitor
+    ? `resultado de ${dateLabel(monitor.generatedAt)}`
+    : null;
+  const parts = [
+    `SimuWatch · fonte: ${source}`,
+    when,
+    contract,
+    `exportado em ${dateLabel(new Date().toISOString())}`,
+  ].filter((part): part is string => Boolean(part));
+  return `<p class="print-footer">${escapeHtml(parts.join(' · '))}</p>`;
+}
+
+/* ------------------------------------------------------------
+   Vista de impressão dedicada (1.1.0)
+
+   Em vez de imprimir a tela do painel, o "Exportar PDF" troca para
+   esta folha de relatório: proveniência, execução, resumo, tabela
+   por simulador, verificações detalhadas, evidências e rodapé
+   carimbado. A navegação fica escondida enquanto o preview está
+   aberto (body.print-mode) e a impressão continua sendo a mesma
+   window.print() do navegador, sem backend nem dependências.
+   ------------------------------------------------------------ */
+
+function printSourceLabel(): string {
+  const monitor = activeMonitor();
+  if (state.source === 'monitor') {
+    return monitor?.target.kind === 'mock' ? 'Cenários mock locais' : 'Execução real';
+  }
+  if (state.source === 'imported') return 'Arquivo importado nesta sessão';
+  return 'Amostra demonstrativa';
+}
+
+// Rótulos curtos para a folha: sempre descrevem o que foi observado,
+// sem transformar ausência em aprovação (unknown continua explícito).
+function reportIframeLabel(iframe: IframeInfo | null): string {
+  if (!iframe?.present) return 'ausente';
+  return iframe.visible ? 'presente e visível' : 'presente, oculto';
+}
+
+function reportCanvasLabel(canvas: CanvasInfo | null): string {
+  if (!canvas?.present) return 'ausente';
+  const parts = [canvas.visible ? 'visível' : 'oculto'];
+  if (canvas.inspectable) parts.push('inspecionável');
+  return `presente (${parts.join(', ')})`;
+}
+
+function reportInteractionLabel(interaction: MonitorEntry['interaction']): string {
+  if (!interaction) return 'não configurada';
+  const response = interaction.responded === null
+    ? 'resposta não avaliável'
+    : interaction.responded ? 'resposta detectada' : 'resposta não detectada';
+  return `${interaction.executed ? 'executada' : 'não executada'} · ${response}`;
+}
+
+function renderPrintView(): string {
+  const monitor = state.source === 'monitor' ? activeMonitor() : null;
+  const rows = getRows();
+  const stats = monitor ? monitorMetrics(monitor) : metrics(rows);
+  const sourceLabel = printSourceLabel();
+  const contract = monitor ? `contrato de resultados schemaVersion ${MONITOR_SCHEMA_VERSION}` : null;
+
+  const runBlock = monitor ? `<section class="report-block">
+    <p class="eyebrow">EXECUÇÃO</p>
+    <div class="report-facts">
+      <div><span>Run</span><strong>${escapeHtml(monitor.run.id)} / tentativa ${escapeHtml(monitor.run.attempt)}</strong></div>
+      <div><span>Gatilho</span><strong>${escapeHtml(monitor.run.trigger)}</strong></div>
+      <div><span>Repositório</span><strong>${escapeHtml(monitor.run.repository)}@${escapeHtml(String(monitor.run.commit).slice(0, 9))}</strong></div>
+      <div><span>Branch</span><strong>${escapeHtml(monitor.run.branch)}</strong></div>
+      <div><span>Início</span><strong>${escapeHtml(dateLabel(monitor.run.startedAt))}</strong></div>
+      <div><span>Fim</span><strong>${escapeHtml(dateLabel(monitor.run.finishedAt))}</strong></div>
+      <div><span>Duração</span><strong>${escapeHtml(durationLabel(monitor.run.durationMs))}</strong></div>
+      <div><span>Modo</span><strong>${monitor.target.kind === 'mock' ? 'mock local' : 'live'}</strong></div>
+      <div><span>Origem</span><strong>${escapeHtml(monitor.target.baseUrl)}</strong></div>
+    </div>
+  </section>` : '';
+
+  const summaryBlock = `<section class="report-block">
+    <p class="eyebrow">RESUMO</p>
+    <div class="report-counts">
+      <div class="report-count"><strong>${monitor ? monitor.summary.total : rows.length}</strong><span>simuladores</span></div>
+      ${monitor ? `
+      <div class="report-count report-count-good"><strong>${monitor.summary.up}</strong><span>no ar</span></div>
+      <div class="report-count report-count-warn"><strong>${monitor.summary.degraded}</strong><span>degradado(s)</span></div>
+      <div class="report-count report-count-bad"><strong>${monitor.summary.down}</strong><span>fora do ar</span></div>
+      <div class="report-count report-count-muted"><strong>${monitor.summary.unknown}</strong><span>não testado(s)</span></div>
+      <div class="report-count"><strong>${monitor.summary.checks.pass}</strong><span>checks ok</span></div>
+      <div class="report-count report-count-bad"><strong>${monitor.summary.checks.fail}</strong><span>checks falhos</span></div>
+      <div class="report-count report-count-muted"><strong>${monitor.summary.checks.unknown}</strong><span>checks não testados</span></div>`
+      : `
+      <div class="report-count report-count-good"><strong>${stats.passed}</strong><span>aprovado(s)</span></div>
+      <div class="report-count report-count-bad"><strong>${stats.failed}</strong><span>falha(s)</span></div>
+      <div class="report-count report-count-warn"><strong>${stats.unstable}</strong><span>instável(is)</span></div>
+      <div class="report-count report-count-muted"><strong>${stats.skipped}</strong><span>não executado(s)</span></div>`}
+    </div>
+  </section>`;
+
+  const tableBlock = monitor ? `<section class="report-block">
+    <p class="eyebrow">SIMULADORES</p>
+    <table class="report-table">
+      <thead><tr><th>#</th><th>SIMULADOR</th><th>ROTA</th><th>ESTADO</th><th>CRITICIDADE</th><th>NÍVEL</th><th>HTTP</th><th>DURAÇÃO</th></tr></thead>
+      <tbody>${monitor.monitors.map((entry, index) => `<tr>
+        <td>${(index + 1).toString().padStart(2, '0')}</td>
+        <td><strong>${escapeHtml(entry.name)}</strong></td>
+        <td>${escapeHtml(entry.route)}</td>
+        <td>${statusPill(entry.status)}</td>
+        <td>${criticalityChip(entry.criticality) || '<span class="report-na">—</span>'}</td>
+        <td>${escapeHtml(entry.coverage)}</td>
+        <td>${entry.httpStatus ?? '—'}</td>
+        <td>${escapeHtml(durationLabel(entry.durationMs))}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+  </section>` : `<section class="report-block">
+    <p class="eyebrow">SIMULADORES</p>
+    <table class="report-table">
+      <thead><tr><th>#</th><th>SIMULADOR</th><th>CATEGORIA</th><th>NÍVEL</th><th>ESTADO</th><th>ÚLTIMO REGISTRO</th></tr></thead>
+      <tbody>${rows.map((row, index) => `<tr>
+        <td>${(index + 1).toString().padStart(2, '0')}</td>
+        <td><strong>${escapeHtml(row.name)}</strong></td>
+        <td>${escapeHtml(row.category)}</td>
+        <td>${escapeHtml(row.coverage)}</td>
+        <td>${statusPill(row.status)}</td>
+        <td>${escapeHtml(dateLabel(row.lastRun))}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+  </section>`;
+
+  const checksBlock = monitor ? `<section class="report-block">
+    <p class="eyebrow">VERIFICAÇÕES DETALHADAS</p>
+    <div class="report-checks">${monitor.monitors.map((entry) => {
+      const screenshot = evidenceUrl(entry.evidence?.screenshotPath);
+      return `<article class="report-card">
+        <div class="report-card-head"><strong>${escapeHtml(entry.name)}</strong>${statusPill(entry.status)}</div>
+        <ul class="report-check-list">${entry.checks.length
+          ? entry.checks.map((check) => `<li><span class="report-check-mark report-check-${escapeHtml(check.status)}" aria-hidden="true">${check.status === 'pass' ? '✓' : check.status === 'fail' ? '!' : '?'}</span><div><strong>${escapeHtml(check.label)}</strong><small>${escapeHtml(check.detail || 'Sem detalhe')} · ${escapeHtml(durationLabel(check.durationMs))}</small></div></li>`).join('')
+          : '<li><span class="report-check-mark report-check-unknown" aria-hidden="true">?</span><div><strong>Sem verificações registradas</strong></div></li>'}</ul>
+        <div class="report-meta-grid">
+          <div><span>HTTP</span><strong>${entry.httpStatus ?? '—'}</strong></div>
+          <div><span>Iframe</span><strong>${escapeHtml(reportIframeLabel(entry.iframe))}</strong></div>
+          <div><span>Canvas</span><strong>${escapeHtml(reportCanvasLabel(entry.canvas))}</strong></div>
+          <div><span>Interação</span><strong>${escapeHtml(reportInteractionLabel(entry.interaction))}</strong></div>
+        </div>
+        ${screenshot
+          ? `<img class="report-evidence" src="${escapeHtml(screenshot)}" alt="Screenshot de ${escapeHtml(entry.name)}">`
+          : '<p class="report-evidence-missing">Screenshot não disponível nesta execução.</p>'}
+      </article>`;
+    }).join('')}</div>
+  </section>` : '';
+
+  const cases = state.source === 'imported' ? state.imported?.cases ?? [] : [];
+  const casesBlock = cases.length ? `<section class="report-block">
+    <p class="eyebrow">CASOS NO RELATÓRIO</p>
+    <ul class="report-case-list">${cases.slice(0, 20).map((item) => `<li>${statusPill(item.status)}<strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.file || 'Arquivo não declarado')}</small></li>`).join('')}</ul>
+    ${cases.length > 20 ? `<p class="report-note">+ ${cases.length - 20} caso(s) não listados neste relatório.</p>` : ''}
+  </section>` : '';
+
+  return `<div class="page-wrap"><article class="report-sheet" aria-label="Relatório do SimuWatch para impressão">
+    <header class="report-head">
+      <div class="report-brand"><img src="./public/icon-simuwatch.svg" alt="" /><span>SimuWatch · observabilidade sintética</span></div>
+      <p class="eyebrow">RELATÓRIO</p>
+      <h1>${escapeHtml(sourceLabel)}</h1>
+      <div class="report-stamps">
+        ${monitor ? statusPill(monitor.overallStatus) : ''}
+        <span class="report-stamp">gerado em ${escapeHtml(dateLabel(new Date().toISOString()))}</span>
+        ${monitor ? `<span class="report-stamp">resultado de ${escapeHtml(dateLabel(monitor.generatedAt))}</span>` : ''}
+        ${contract ? `<span class="report-stamp">${escapeHtml(contract)}</span>` : ''}
+      </div>
+    </header>
+    ${sourceBanner()}
+    ${runBlock}
+    ${summaryBlock}
+    ${tableBlock}
+    ${checksBlock}
+    ${casesBlock}
+    ${printFooter()}
+    <div class="report-actions">
+      <button class="button button-secondary" type="button" data-action="back-to-panel">Voltar ao painel</button>
+      <button class="button button-primary" type="button" data-action="print-again">Imprimir / salvar em PDF</button>
+      <span class="report-actions-note">Na janela do navegador, escolha <b>Salvar como PDF</b>.</span>
+    </div>
+  </article></div>`;
+}
+
+// O título da página vira o nome padrão do arquivo "Salvar como PDF";
+// o backup garante que o painel volta a exibir o título original.
+let previewTitleBackup: string | null = null;
+
+function enterPrintPreview(): void {
+  // A folha de impressão não faz parte do tour: encerra antes de trocar a vista.
+  endTour();
+  if (previewTitleBackup === null) previewTitleBackup = document.title;
+  state.printPreview = true;
+  document.title = `SimuWatch — ${printSourceLabel()}`;
+  render();
+}
+
+function exitPrintPreview(): void {
+  state.printPreview = false;
+  if (previewTitleBackup !== null) {
+    document.title = previewTitleBackup;
+    previewTitleBackup = null;
+  }
+  render();
+}
+
 function render(): void {
+  if (state.printPreview) {
+    document.body.classList.add('print-mode');
+    app.innerHTML = renderPrintView();
+    return;
+  }
+  document.body.classList.remove('print-mode');
   navButtons.forEach((button) => {
     const active = button.dataset.view === state.view;
     button.classList.toggle('is-active', active);
@@ -848,8 +1095,11 @@ function render(): void {
       : state.view === 'guide'
         ? renderGuide()
         : renderRunbooks();
-  app.innerHTML = `<div class="page-wrap">${pageHeading()}${body}</div>`;
+  app.innerHTML = `<div class="page-wrap">${pageHeading()}${body}${printFooter()}</div>`;
   writeFiltersToUrl();
+  // O DOM do tour é externo a #app; uma re-renderização substitui o alvo
+  // iluminado, então o recorte é remedido no fim de cada render.
+  if (state.tourStep !== null) positionTour();
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -859,6 +1109,315 @@ function notify(message: string, tone: 'success' | 'error' = 'success'): void {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.className = 'toast'; }, 4200);
 }
+
+/* ------------------------------------------------------------
+   Tour guiado com spotlight (1.1.0)
+
+   Um único percurso em duas fases percorre o painel passo a
+   passo e acende, por meio de um recorte, no elemento real de
+   cada etapa: primeiro as vistas, depois os fluxos de importar
+   um arquivo e gerar o allowlist — abrindo o modal real do
+   gerador no passo final. O tour entra pela vista Guia, troca
+   de vista sozinho, prende o foco nos próprios botões e bloqueia
+   a rolagem enquanto está aberto para o recorte não sair de
+   sincronia. É derivação visual dos dados já renderizados: sem
+   contrato novo, sem dependência e sem nenhuma requisição.
+   ------------------------------------------------------------ */
+
+interface TourStep {
+  view: ViewName;
+  // Seletor do elemento real iluminado; o alvo pertence à vista indicada.
+  target: string;
+  title: string;
+  body: string;
+  // Passos com open abrem o modal real do gerador e o fecham ao sair.
+  open?: 'config';
+}
+
+// Respiro entre o elemento real e o recorte, e entre o recorte e o balão.
+const TOUR_SPOTLIGHT_PAD = 8;
+const TOUR_BUBBLE_GAP = 14;
+const TOUR_EDGE_MARGIN = 16;
+
+// Um único percurso em duas fases: as vistas do painel e, em
+// seguida, os fluxos de importar arquivo e gerar a configuração.
+const TOUR_STEPS: TourStep[] = [
+  // ——— Fase 1: as vistas do painel ———
+  {
+    view: 'overview',
+    target: '.main-nav',
+    title: 'Navegue por quatro vistas',
+    body: 'Visão geral resume a saúde do catálogo, Simuladores lista o inventário completo, Runbooks traz os procedimentos de triagem e Guia documenta origens e limites. Tudo é somente leitura.',
+  },
+  {
+    view: 'overview',
+    target: '.source-banner',
+    title: 'Confira de onde vêm os dados',
+    body: 'Este aviso identifica a origem exibida: execução real do monitor, cenários mock locais ou arquivo importado nesta sessão. Sem esse rótulo, nenhum estado deve ser interpretado.',
+  },
+  {
+    view: 'overview',
+    target: '.metric-grid',
+    title: 'Resumo em quatro indicadores',
+    body: 'Inventário público, quantos simuladores têm resultado classificável, falhas e instabilidade. O que não foi testado fica fora da contagem de aprovados.',
+  },
+  {
+    view: 'overview',
+    target: '.panel-attention',
+    title: 'Triagem do que pede atenção',
+    body: 'Down, degraded e falhas do dado exibido aparecem aqui, cada um com atalho para o detalhe do simulador. Sem pendências, o painel diz explicitamente que não houve falha registrada.',
+  },
+  {
+    view: 'inventory',
+    target: '.inventory-table',
+    title: 'Inventário completo com filtros',
+    body: 'Todos os simuladores do catálogo com categoria, criticidade, nível, último registro e estado. Um item sem monitoramento permanece não testado, nunca aprovado.',
+  },
+  {
+    view: 'runbooks',
+    target: '.runbook-nav',
+    title: 'Runbooks de triagem',
+    body: 'Cinco guias transformam o sinal em próxima ação: sinal de entrada, sequência de verificação, evidência útil e encaminhamento — sempre sem acesso ao código do site.',
+  },
+  {
+    view: 'guide',
+    target: '.guide-hero',
+    title: 'O guia continua disponível',
+    body: 'A vista Guia documenta origens dos dados, leitura de estado e limites da plataforma. Reveja este tour a qualquer momento pelo botão Fazer tour nesta vista Guia.',
+  },
+  // ——— Fase 2: importar um arquivo e gerar o allowlist.json ———
+  {
+    view: 'overview',
+    target: '.import-action',
+    title: 'Importe um relatório',
+    body: 'O botão Importar arquivo aceita dois formatos .json: um relatório da suíte Playwright ou um resultado normalizado do SimuWatch. O arquivo é lido apenas no navegador e não é enviado a servidor nenhum.',
+  },
+  {
+    view: 'overview',
+    target: '.source-banner',
+    title: 'A origem muda na hora',
+    body: 'Depois de importar, este aviso passa a identificar o arquivo carregado e o painel inteiro reexibe os dados dele. Um arquivo importado vale somente nesta sessão e some ao recarregar a página.',
+  },
+  {
+    view: 'inventory',
+    target: '.inventory-table',
+    title: 'Confira o resultado por simulador',
+    body: 'Na aba Simuladores, cada linha traz o estado vindo do arquivo e o botão Detalhes abre rota, iframe, canvas, verificações e evidências. Quem não tem caso no arquivo continua sem caso, nunca aprovado.',
+  },
+  {
+    view: 'overview',
+    target: '.button-config',
+    title: 'Gere a configuração do monitor',
+    body: 'O botão Gerar configuração monta no navegador o allowlist.json que o coletor usa como entrada, seguindo o mesmo contrato de schemas/allowlist.schema.json. Nada é enviado para fora da página.',
+  },
+  {
+    view: 'overview',
+    target: '#config-form',
+    open: 'config',
+    title: 'Preencha os campos do alvo',
+    body: 'Nome, URL HTTPS, criticidade, tecla simulada, texto do botão e verificações de canvas e iframe. Host e rota são extraídos da URL; http:// só é aceito em 127.0.0.1 e localhost.',
+  },
+  {
+    view: 'overview',
+    target: '.config-output',
+    open: 'config',
+    title: 'Confira a pré-visualização e baixe',
+    body: 'O JSON é montado em tempo real e conferido contra o mesmo contrato do validador; qualquer erro aparece ali. Os botões Baixar allowlist.json e Copiar JSON ficam logo abaixo — o arquivo baixado substitui monitoracao/config/allowlist.json.',
+  },
+];
+
+let tourOverlay: HTMLElement | null = null;
+let tourPreviousFocus: HTMLElement | null = null;
+let tourScrollLocked = false;
+
+// Leva o elemento real para a viewport antes de medir. O comportamento é
+// instantâneo: o posicionamento não pode depender do scroll-behavior suave
+// do documento, senão o recorte cai tarde demais.
+function ensureTourVisible(element: HTMLElement): void {
+  const rect = element.getBoundingClientRect();
+  const room = window.innerHeight - 48;
+  if (rect.height > room) {
+    // Mais alto que a viewport: alinha o topo, senão o começo do
+    // elemento (o formulário do gerador, por exemplo) ficaria escondido.
+    if (rect.top >= 24) return;
+    element.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+    return;
+  }
+  if (rect.top >= 24 && rect.bottom <= window.innerHeight - 24) return;
+  element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+}
+
+function positionTour(): void {
+  if (state.tourStep === null || !tourOverlay) return;
+  const step = TOUR_STEPS[state.tourStep];
+  const spotlight = tourOverlay.querySelector<HTMLElement>('.tour-spotlight');
+  const bubble = tourOverlay.querySelector<HTMLElement>('.tour-bubble');
+  const target = step ? document.querySelector<HTMLElement>(step.target) : null;
+  if (!spotlight || !bubble || !target) {
+    // Sem alvo não há recorte: some com o overlay em vez de escurecer a tela.
+    tourOverlay.hidden = true;
+    return;
+  }
+
+  const rect = target.getBoundingClientRect();
+  // Alvo dentro de um container oculto devolve retângulo zerado.
+  if (!rect.width || !rect.height) {
+    tourOverlay.hidden = true;
+    return;
+  }
+  tourOverlay.hidden = false;
+  spotlight.style.left = `${Math.round(rect.left - TOUR_SPOTLIGHT_PAD)}px`;
+  spotlight.style.top = `${Math.round(rect.top - TOUR_SPOTLIGHT_PAD)}px`;
+  spotlight.style.width = `${Math.round(rect.width + TOUR_SPOTLIGHT_PAD * 2)}px`;
+  spotlight.style.height = `${Math.round(rect.height + TOUR_SPOTLIGHT_PAD * 2)}px`;
+
+  // O balão é fixed: fica abaixo do recorte quando há espaço e acima
+  // quando não há. Se nem acima cabe inteiro, alinha ao pé da viewport
+  // em vez de cobrir o topo do elemento iluminado.
+  const width = bubble.offsetWidth;
+  const height = bubble.offsetHeight;
+  let left = rect.left;
+  if (left + width > window.innerWidth - TOUR_EDGE_MARGIN) left = window.innerWidth - width - TOUR_EDGE_MARGIN;
+  if (left < TOUR_EDGE_MARGIN) left = TOUR_EDGE_MARGIN;
+  let top = rect.bottom + TOUR_BUBBLE_GAP;
+  if (top + height > window.innerHeight - TOUR_EDGE_MARGIN) {
+    const above = rect.top - TOUR_BUBBLE_GAP - height;
+    top = above >= TOUR_EDGE_MARGIN ? above : window.innerHeight - TOUR_EDGE_MARGIN - height;
+  }
+  if (top < TOUR_EDGE_MARGIN) top = TOUR_EDGE_MARGIN;
+  bubble.style.left = `${Math.round(left)}px`;
+  bubble.style.top = `${Math.round(top)}px`;
+}
+
+function renderTour(): void {
+  if (state.tourStep === null) return;
+  if (!tourOverlay) {
+    const overlay = document.createElement('div');
+    overlay.className = 'tour-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'tour-title');
+    overlay.setAttribute('aria-describedby', 'tour-body');
+    overlay.innerHTML = `
+      <div class="tour-spotlight" aria-hidden="true"></div>
+      <div class="tour-bubble">
+        <p class="tour-count" id="tour-count"></p>
+        <h2 class="tour-title" id="tour-title"></h2>
+        <p class="tour-body" id="tour-body"></p>
+        <div class="tour-actions">
+          <button class="button button-secondary tour-prev" type="button" data-action="tour-prev">Anterior</button>
+          <button class="button button-primary tour-next" type="button" data-action="tour-next">Próximo</button>
+          <button class="icon-button tour-close" type="button" data-action="tour-close" aria-label="Fechar tour">×</button>
+        </div>
+      </div>`;
+    document.body.append(overlay);
+    tourOverlay = overlay;
+  }
+
+  const steps = TOUR_STEPS;
+  const step = steps[state.tourStep];
+  const total = steps.length;
+  const write = (selector: string, value: string): void => {
+    const element = tourOverlay?.querySelector<HTMLElement>(selector);
+    if (element) element.textContent = value;
+  };
+  write('.tour-count', `PASSO ${String(state.tourStep + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`);
+  write('.tour-title', step.title);
+  write('.tour-body', step.body);
+
+  const previous = tourOverlay.querySelector<HTMLButtonElement>('.tour-prev');
+  const next = tourOverlay.querySelector<HTMLButtonElement>('.tour-next');
+  if (previous) previous.disabled = state.tourStep === 0;
+  if (next) next.textContent = state.tourStep === total - 1 ? 'Concluir' : 'Próximo';
+}
+
+// O passo do gerador precisa do modal real aberto para poder iluminá-lo;
+// sair desse passo (voltar, concluir ou Esc) fecha o modal de novo.
+function syncTourModal(previous: TourStep | null, step: TourStep): void {
+  const wanted = step.open === 'config';
+  const had = previous?.open === 'config';
+  if (had && !wanted) closeConfigModal();
+  if (wanted && configModal.hidden) {
+    openConfigModal(document.querySelector<HTMLElement>('.heading-actions [data-action="open-config"]'));
+  }
+}
+
+function showTourStep(index: number): void {
+  const steps = TOUR_STEPS;
+  const clamped = Math.max(0, Math.min(index, steps.length - 1));
+  const step = steps[clamped];
+  const previous = state.tourStep !== null ? steps[state.tourStep] ?? null : null;
+  state.tourStep = clamped;
+  if (state.view !== step.view) {
+    state.view = step.view;
+    state.selectedId = null;
+    state.preview = false;
+    render();
+  }
+  syncTourModal(previous, step);
+  renderTour();
+  const target = document.querySelector<HTMLElement>(step.target);
+  if (target) ensureTourVisible(target);
+  positionTour();
+  if (target) tourOverlay?.querySelector<HTMLButtonElement>('.tour-next')?.focus({ preventScroll: true });
+}
+
+function startTour(): void {
+  if (state.tourStep !== null) return;
+  tourPreviousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  tourScrollLocked = true;
+  showTourStep(0);
+}
+
+function endTour(): void {
+  if (state.tourStep === null) return;
+  const step = TOUR_STEPS[state.tourStep];
+  state.tourStep = null;
+  tourScrollLocked = false;
+  if (step?.open === 'config') closeConfigModal();
+  tourOverlay?.remove();
+  tourOverlay = null;
+  tourPreviousFocus?.focus({ preventScroll: true });
+  tourPreviousFocus = null;
+}
+
+// Com o tour aberto o documento não rola: o recorte foi medido contra a
+// posição atual e qualquer rolagem externa o deslocaria do elemento real.
+function blockTourScroll(event: Event): void {
+  if (!tourScrollLocked) return;
+  event.preventDefault();
+}
+
+document.addEventListener('wheel', blockTourScroll, { passive: false });
+document.addEventListener('touchmove', blockTourScroll, { passive: false });
+
+document.addEventListener('keydown', (event) => {
+  if (state.tourStep === null) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    endTour();
+    return;
+  }
+  if (event.key === 'Tab' && tourOverlay) {
+    // Foco preso no balão, mesmo padrão do modal de configuração.
+    const focusable = [...tourOverlay.querySelectorAll<HTMLElement>('button:not([disabled])')]
+      .filter((element) => element.getClientRects().length > 0);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !tourOverlay.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !tourOverlay.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+    return;
+  }
+  // Teclas de rolagem também mudariam a posição do recorte.
+  if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) event.preventDefault();
+});
 
 /* ------------------------------------------------------------
    Gerador de configuração (allowlist.json)
@@ -1182,6 +1741,52 @@ function downloadAllowlist(json: string): void {
   notify('allowlist.json gerado. Coloque o arquivo em monitoracao/config/.');
 }
 
+/* ------------------------------------------------------------
+   Exportação de PDF (1.1.0)
+
+   O painel é estático: o "Exportar PDF" abre a vista de impressão
+   dedicada (renderPrintView) e dispara a rotina de impressão do
+   próprio navegador (window.print), que é quem gera o arquivo
+   ("Salvar como PDF"). Nada é enviado para fora da página e
+   nenhum dado novo é criado — o PDF é uma derivação visual do
+   resultado já exibido, que continua sob schemaVersion 1.0.0.
+   ------------------------------------------------------------ */
+
+const IMAGE_WAIT_TIMEOUT_MS = 4000;
+
+// Espera as evidências terminarem de carregar para que os screenshots
+// não saiam em branco na impressão. Imagem que falha ou demora além do
+// tempo limite não trava a exportação.
+async function waitForImages(timeoutMs = IMAGE_WAIT_TIMEOUT_MS): Promise<void> {
+  const pending = [...document.images].filter((image) => !image.complete);
+  await Promise.all(pending.map((image) => new Promise<void>((resolve) => {
+    const done = (): void => resolve();
+    image.addEventListener('load', done, { once: true });
+    image.addEventListener('error', done, { once: true });
+    setTimeout(done, timeoutMs);
+  })));
+}
+
+async function printReportPreview(): Promise<void> {
+  if (typeof window.print !== 'function') {
+    notify('A impressão não está disponível neste navegador.', 'error');
+    return;
+  }
+  await waitForImages();
+  window.print();
+}
+
+async function exportReportPdf(): Promise<void> {
+  if (typeof window.print !== 'function') {
+    notify('A impressão não está disponível neste navegador.', 'error');
+    return;
+  }
+  enterPrintPreview();
+  await waitForImages();
+  notify('Na janela que abrir, escolha "Salvar como PDF".');
+  window.print();
+}
+
 async function importFile(file: File | undefined): Promise<void> {
   if (!file) return;
   if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
@@ -1268,6 +1873,26 @@ document.body.addEventListener('click', async (event) => {
     } else {
       notify('Não foi possível copiar o comando automaticamente.', 'error');
     }
+  } else if (action === 'export-pdf') {
+    await exportReportPdf();
+  } else if (action === 'print-again') {
+    await printReportPreview();
+  } else if (action === 'back-to-panel') {
+    exitPrintPreview();
+  } else if (action === 'start-tour') {
+    startTour();
+  } else if (action === 'tour-next') {
+    if (state.tourStep === null) return;
+    if (state.tourStep === TOUR_STEPS.length - 1) {
+      endTour();
+      notify('Tour concluído. Reveja quando quiser pelo botão Fazer tour na vista Guia.');
+    } else {
+      showTourStep(state.tourStep + 1);
+    }
+  } else if (action === 'tour-prev') {
+    if (state.tourStep !== null) showTourStep(state.tourStep - 1);
+  } else if (action === 'tour-close') {
+    endTour();
   } else if (action === 'reload-monitor') {
     await loadMonitorData({ manual: true });
   } else if (action === 'use-live' || action === 'use-monitor') {
@@ -1285,15 +1910,6 @@ document.body.addEventListener('click', async (event) => {
     }
   } else if (action === 'use-mock') {
     await loadDemoScenarios();
-  } else if (action === 'reset-demo') {
-    state.imported = null;
-    state.source = 'demo';
-    state.monitorView = 'automatic';
-    state.selectedId = null;
-    state.preview = false;
-    state.status = 'all';
-    render();
-    notify('Demonstração restaurada; nenhum relatório foi salvo.');
   } else if (action === 'detail') {
     state.view = 'inventory';
     state.selectedId = id ?? null;
@@ -1337,7 +1953,7 @@ configModal.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || configModal.hidden) return;
+  if (event.key !== 'Escape' || configModal.hidden || state.tourStep !== null) return;
   event.preventDefault();
   closeConfigModal();
 });

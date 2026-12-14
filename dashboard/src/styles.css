@@ -99,6 +99,8 @@ h1, h2, h3, h4, p { margin-top: 0; }
 .button-secondary { color: #365247; background: #fff; border-color: #dce6df; }
 .button-secondary:hover { background: #f5faf7; border-color: #bdd7c8; }
 .button-icon { font-size: 17px; font-weight: 400; line-height: 1; }
+.button:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+.button:disabled:hover { transform: none; }
 .button-light { color: #143d34; background: #fff; }
 .button-light:hover { background: #eaf7ef; }
 .text-button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 3px; border: 0; color: #d8ebe1; background: transparent; cursor: pointer; font-size: 10px; font-weight: 700; }
@@ -926,4 +928,161 @@ body { overflow-x: hidden; overflow-x: clip; }
 @media (max-width: 400px) {
   .modal-backdrop { padding: 8px; }
   .modal-header h2 { font-size: 17px; }
+}
+
+/* ---------- Vista de impressão dedicada (1.1.0) ----------
+   O "Exportar PDF" troca o painel por esta folha de relatório;
+   enquanto o preview está aberto, body.print-mode esconde a
+   navegação do aplicativo e o papel vira um documento isolado. */
+body.print-mode .sidebar,
+body.print-mode .topbar,
+body.print-mode .page-footer { display: none; }
+
+.report-sheet {
+  max-width: 960px; margin: 0 auto; padding: 30px 34px 36px;
+  background: #fff; border: 1px solid #e2eae4; border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(20, 61, 52, .1);
+}
+.report-brand { display: flex; align-items: center; gap: 9px; margin-bottom: 18px; color: #5f7268; font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.report-brand img { width: 20px; height: 20px; }
+.report-head h1 { margin: 8px 0 10px; color: var(--ink); font-size: 30px; letter-spacing: -.05em; font-weight: 800; }
+.report-stamps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-stamp { padding: 4px 9px; border: 1px solid #dde7e0; border-radius: 999px; color: #5f7268; font: 9px var(--mono); letter-spacing: .04em; }
+.report-block { margin-top: 22px; }
+.report-block .eyebrow { margin: 0 0 9px; }
+.report-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px 18px; }
+.report-facts div { min-width: 0; }
+.report-facts span, .report-meta-grid span { display: block; color: #8a9990; font: 8px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.report-facts strong { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.report-counts { display: flex; flex-wrap: wrap; gap: 9px; }
+.report-count { min-width: 92px; padding: 9px 12px; border: 1px solid #e2eae4; border-radius: 8px; background: #f8fbf9; }
+.report-count strong { display: block; font-size: 20px; letter-spacing: -.04em; }
+.report-count span { color: #75857c; font-size: 9px; }
+.report-count-good strong { color: #2f7a52; }
+.report-count-warn strong { color: #a3741f; }
+.report-count-bad strong { color: #b04a3c; }
+.report-count-muted strong { color: #8a9990; }
+.report-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.report-table th { padding: 7px 8px; border-bottom: 1px solid #d9e3dc; color: #7b8a81; font: 8px var(--mono); letter-spacing: .1em; text-align: left; }
+.report-table td { padding: 8px; border-bottom: 1px solid #eef2ef; vertical-align: middle; }
+.report-na { color: #a9b5ae; }
+.report-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.report-card { padding: 13px 15px; border: 1px solid #e2eae4; border-radius: 9px; background: #fcfefc; break-inside: avoid; }
+.report-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.report-card-head strong { font-size: 12px; }
+.report-check-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 7px; }
+.report-check-list li { display: flex; gap: 8px; align-items: flex-start; }
+.report-check-list li div { min-width: 0; }
+.report-check-list strong { display: block; font-size: 11px; font-weight: 600; }
+.report-check-list small { color: #75857c; font-size: 9px; }
+.report-check-mark { flex: none; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font: 9px var(--mono); font-weight: 700; }
+.report-check-pass { color: #2f7a52; background: #e4f4ea; }
+.report-check-fail { color: #b04a3c; background: #fbeae7; }
+.report-check-unknown { color: #8a9990; background: #eef2ef; }
+.report-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px; padding-top: 9px; border-top: 1px dashed #e2eae4; }
+.report-meta-grid strong { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; }
+.report-evidence { display: block; max-width: 100%; max-height: 150px; margin-top: 11px; border: 1px solid #e2eae4; border-radius: 6px; }
+.report-evidence-missing { margin-top: 11px; color: #8a9990; font-size: 9px; }
+.report-case-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.report-case-list li { display: flex; align-items: center; gap: 9px; font-size: 11px; }
+.report-case-list small { color: #8a9990; font-size: 9px; }
+.report-note { margin: 9px 0 0; color: #75857c; font-size: 9px; }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; padding-top: 16px; border-top: 1px solid #eef2ef; }
+.report-actions-note { color: #75857c; font-size: 10px; }
+body.print-mode .print-footer { display: block; }
+
+/* ---------- Tour guiado com spotlight (1.1.0) ----------
+   O overlay fica fixo sobre a página e não tem fundo próprio: a
+   escuridão vem do box-shadow do recorte, que é vazado no
+   elemento real iluminado. Assim só o elemento, o recorte e o
+   balão ficam visíveis, e o recorte pode ser medido em px
+   contra a viewport. Nenhuma dependência, nenhuma requisição. */
+.tour-overlay { position: fixed; inset: 0; z-index: 45; }
+
+.tour-spotlight {
+  position: fixed;
+  border: 2px solid rgba(214, 240, 226, .92);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(15, 32, 26, .62);
+  pointer-events: none;
+}
+
+.tour-bubble {
+  position: fixed;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px 17px 15px;
+  border: 1px solid #cfe3d5;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 18px 44px rgba(15, 40, 32, .32);
+}
+
+.tour-count { margin: 0 0 7px; color: #3f8a63; font: 9px var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+.tour-title { margin: 0 0 8px; color: var(--ink); font-size: 17px; line-height: 1.25; letter-spacing: -.03em; }
+.tour-body { margin: 0; color: #5f7367; font-size: 12px; line-height: 1.6; }
+.tour-actions { margin-top: 14px; display: flex; align-items: center; gap: 9px; }
+.tour-actions .button { min-height: 34px; }
+.tour-actions .tour-close { margin-left: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-overlay { animation: tour-fade-in .16s ease; }
+}
+
+@keyframes tour-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Exportação de PDF (1.1.0): folha de impressão ----------
+   O botão "Exportar PDF" chama window.print(); o navegador gera o
+   arquivo (opção "Salvar como PDF"). Aqui só a apresentação muda:
+   navegação e ações saem, o conteúdo é reapresentado em A4 e o
+   rodapé (.print-footer) carimba a fonte dos dados. Os dados
+   impressos são os mesmos do painel (schemaVersion 1.0.0). */
+@page { size: A4; margin: 14mm; }
+
+.print-footer { display: none; }
+
+@media print {
+  /* Mantém as cores de status e da faixa do herói na impressão. */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  html, body { background: #fff; }
+  body { font-size: 11px; }
+
+  /* Fora da folha: chrome do aplicativo e ações sem sentido em papel. */
+  .skip-link, .sidebar, .topbar, .page-footer, .heading-actions,
+  .toast, .modal-backdrop, .tour-overlay, .hero-actions, .panel-link, .filters-row,
+  .row-action, .history-link, .execution-card-open, .issue-arrow,
+  .execution-image-link span, .runbook-nav { display: none !important; }
+
+  .app-shell, .main-shell { display: block; min-height: 0; }
+  .page-wrap { width: auto; max-width: none; padding: 0; }
+
+  /* A faixa do herói vira cabeçalho de primeira página: só o texto. */
+  .hero-panel { min-height: 0; padding: 22px 26px; grid-template-columns: 1fr; margin-bottom: 12px; }
+  .hero-visual { display: none !important; }
+  .hero-panel h2 { font-size: 24px; }
+
+  /* Duas colunas cabem melhor em A4 do que as quatro da tela. */
+  .metric-grid, .dashboard-grid, .execution-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Nada de card cortado no meio da página. */
+  .panel, .metric-card, .execution-card, .history-row, .issue-row,
+  .case-row, .category-row, .coverage-row, .next-step-band,
+  .source-banner, .report-meta { break-inside: avoid; }
+  h1, h2, h3, .panel-heading, .eyebrow { break-after: avoid; }
+
+  .execution-gallery img { max-height: 130px; width: auto; }
+  a { color: inherit; text-decoration: none; }
+
+  /* Folha de relatório dedicada (1.1.0): sem moldura de tela. */
+  .report-sheet { max-width: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .report-actions { display: none !important; }
+  .report-evidence { max-height: 110px; }
+  .report-table tr { break-inside: avoid; }
+  .report-block { break-inside: auto; }
+
+  .print-footer {
+    display: block; margin-top: 18px; padding-top: 9px;
+    border-top: 1px solid #cfd8d2; color: #6a7d70;
+    font: 9px/1.7 var(--mono); letter-spacing: .03em;
+  }
 }

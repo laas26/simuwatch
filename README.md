@@ -2,11 +2,12 @@
 
 [![Painel ao Vivo](https://img.shields.io/badge/Painel-ao%20vivo-2f795f?style=flat)](https://laas26.github.io/simuwatch/#inicio)
 [![CI](https://img.shields.io/github/actions/workflow/status/laas26/simuwatch/synthetic-monitor.yml?branch=develop&style=flat&label=CI)](https://github.com/laas26/simuwatch/actions/workflows/synthetic-monitor.yml)
-![Versão](https://img.shields.io/badge/Vers%C3%A3o-1.0.0-425466?style=flat)
+![Versão](https://img.shields.io/badge/Vers%C3%A3o-1.1.0-425466?style=flat)
 
 > **SimuWatch** é um projeto independente. Logotipo, nome e aplicações pertencem ao próprio projeto; qualquer cópia, fork ou derivação não implica parceria ou afiliação.
 
-O **SimuWatch** é um monitor sintético de caixa-preta para simuladores educacionais públicos. O Playwright verifica rotas explicitamente configuradas, observa sinais HTTP, `iframe`, `canvas` e console, executa apenas interações declaradas e produz resultados JSON validados por schema. O painel é estático e pode ser apresentado sem acesso ao código-fonte dos simuladores.
+O **SimuWatch** é um monitor sintético de caixa-preta para **aplicações web interativas e gráficas (`<canvas>`)**, como simuladores educacionais, laboratórios virtuais e jogos HTML5. O Playwright verifica rotas explicitamente configuradas, observa sinais HTTP, `iframe`, `canvas` e console, executa apenas interações declaradas e produz resultados JSON validados por schema. O painel dispensa servidor backend dedicado, sendo publicado no GitHub Pages e atualizado de forma automatizada via GitHub Actions, sem exigir acesso ao código-fonte das aplicações monitoradas.
+
 
 **Por que existe:** simuladores costumam ser apresentados ao vivo sem nenhum sinal de saúde: se a página falha no meio da demonstração, isso só é descoberto na hora. E como o simulador é caixa-preta, sem acesso ao código-fonte para testar por dentro, a verificação precisa acontecer de fora, do mesmo jeito que um visitante veria.
 
@@ -39,6 +40,8 @@ flowchart LR
 - **Status explícitos:** `up`, `degraded`, `down` e `unknown` distinguem saúde, degradação, indisponibilidade e ausência de teste. `unknown` nunca significa aprovado.
 - **Evidências locais e para o painel:** o runner salva PNGs em `monitoracao/out/evidences/`. O modo live também sincroniza o JSON e as capturas válidas para `dashboard/public/data/` e `dashboard/public/evidences/`; revise essas alterações antes de publicá-las.
 - **Demonstração isolada:** cenários mock usam `127.0.0.1` e permitem reproduzir resultados sem consultar simuladores públicos.
+
+O fluxo completo, de onde vêm as URLs até o painel publicado (inclusive o papel da branch `monitor-data`), está no guia [Como Funciona](docs/como-funciona.md).
 
 ## Como executar
 
@@ -77,6 +80,7 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 │   ├── arquitetura.md              # Fluxo de dados, regras e decisões técnicas
 │   ├── como-adicionar-simulador.md # Guia para cadastrar novos simuladores
 │   ├── como-executar.md            # Guia completo de comandos de execução
+│   ├── como-funciona.md            # Fluxo ponta a ponta, branches e modo local × CI
 │   ├── runbooks.md                 # Procedimentos de resposta a incidentes
 │   └── prd-fase-2.md               # Requisitos da próxima fase
 ├── monitoracao/
@@ -96,6 +100,7 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 └── SECURITY.md                     # Política de segurança e limites operacionais
 ```
 
+- [Como Funciona o SimuWatch](docs/como-funciona.md)
 - [Arquitetura do Projeto](docs/arquitetura.md)
 - [Como Adicionar um Simulador](docs/como-adicionar-simulador.md)
 - [Runbooks de Resposta a Incidentes](docs/runbooks.md)

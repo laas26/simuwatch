@@ -11,6 +11,7 @@ O `README.md` mantém apenas o bloco de início rápido. Este guia reúne todos 
 
 - [Testes e cenários demonstrativos](#testes-e-cenários-demonstrativos)
 - [Painel local](#painel-local)
+- [Gerar a allowlist pelo painel](#gerar-a-allowlist-pelo-painel)
 - [Monitoramento live autorizado](#monitoramento-live-autorizado)
 - [Execução local do modo live (somente loopback)](#execução-local-do-modo-live-somente-loopback)
 - [Comandos principais](#comandos-principais)
@@ -52,6 +53,33 @@ Para abrir o painel no modo fixture `ready`:
 npm run dashboard:serve:fixtures
 # http://127.0.0.1:4176/dashboard/
 ```
+
+## Gerar a allowlist pelo painel
+
+O botão **Gerar configuração** no topo do painel monta um `allowlist.json` válido em tempo real, conferido contra o mesmo contrato de `schemas/allowlist.schema.json` que o `validate-config.ts` usa. Nada é enviado para fora da página.
+
+| Campo no modal | O que define | Exemplo |
+| --- | --- | --- |
+| Nome | identificador do simulador no painel | `Arena de Robôs` |
+| URL | página completa; o host vira `hosts` e o caminho vira `path` | `https://laas26.github.io/simuladores/arena-sumo/` |
+| Criticidade | peso na triagem do painel (não altera o resultado do check) | Alta / Média / Baixa |
+| Tecla | tecla autorizada para a interação (opcional) | `ArrowUp` |
+| Texto do botão | rótulo do botão que o runner clica (opcional) | `Iniciar`, `PF` |
+| Exigir `<canvas>` | `requireCanvas`: canvas visível é requisito da rota | marcado |
+| Exigir `<iframe>` | `requireIframe`: se omitido no JSON, vale `true` | conforme a página |
+
+Passo a passo:
+
+1. Preencha os campos; o JSON aparece na pré-visualização e os erros, se houverem, aparecem logo abaixo do formulário.
+2. Clique em **Baixar allowlist.json** (ou **Copiar JSON**) e substitua `monitoracao/config/allowlist.json`.
+3. Valide a configuração sem navegar até os alvos: `npx tsx scripts/validate-config.ts --mode live`.
+4. Rode o comando que o próprio modal já exibe, pronto com as variáveis de ambiente (Bash e PowerShell).
+
+> [!NOTE]
+> O arquivo gerado é **o mesmo** que o GitHub Actions usa quando o modo live está habilitado: testar localmente valida a configuração que a automação usaria. Para experimentar sem tocar nesse arquivo, use `npm run monitor:mock`, que consulta apenas `mock-allowlist.json` e um servidor local.
+
+> [!IMPORTANT]
+> Gerar o arquivo não autoriza nada: uma entrada na allowlist não comprova autorização. Veja [SECURITY.md](../SECURITY.md).
 
 ## Monitoramento live autorizado
 
@@ -144,6 +172,7 @@ Alvos remotos continuam exigindo HTTPS; a exceção local nunca afrouxa a allowl
 
 ## Ver também
 
+- [Como Funciona - fluxo ponta a ponta](como-funciona.md)
 - [Como Adicionar um Simulador](como-adicionar-simulador.md)
 - [Arquitetura do Projeto](arquitetura.md)
 - [Runbooks de Resposta a Incidentes](runbooks.md)

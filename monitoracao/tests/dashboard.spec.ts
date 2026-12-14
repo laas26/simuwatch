@@ -57,6 +57,12 @@ test('cenarios mock carregam a partir do modo ready publicado', async ({ page })
   await expect(page.locator('.source-banner')).toContainText('CENÁRIOS MOCK');
   await expect(page.locator('.source-banner')).toContainText('Capturas sintéticas dos cenários de teste');
   await expect(page.locator('.execution-gallery')).toContainText('Cenários mock');
+
+  // A amostra cenográfica não é mais modo selecionável: não existe botão
+  // de volta para ela (o retorno é a execução real ou recarregar), e o
+  // próprio botão "Cenários mock" some enquanto se está neles.
+  await expect(page.locator('[data-action="reset-demo"]')).toHaveCount(0);
+  await expect(page.locator('[data-action="use-mock"]')).toHaveCount(0);
 });
 
 test('modo pages entrega o build real sem fixtures', async ({ page }) => {
@@ -181,6 +187,150 @@ test('guia explica finalidade, origens e limites do painel', async ({ page }) =>
   await expect(page.locator('.guide-limits')).toContainText('Não aprova simulador sem teste');
   await expect(page.locator('.source-banner')).toHaveCount(0);
   await expect(page.locator('[data-action="open-import"]')).toHaveCount(0);
+});
+
+test('tour guiado percorre as vistas com spotlight no elemento real', async ({ page }) => {
+  await openDashboard(page, 'missing');
+
+  // O tour tem entrada apenas na vista Guia.
+  await expect(page.locator('.heading-actions [data-action="start-tour"]')).toHaveCount(0);
+  await page.locator('.nav-link[data-view="guide"]').click();
+  await page.locator('.heading-actions [data-action="start-tour"]').click();
+  const overlay = page.locator('.tour-overlay');
+  const spotlight = page.locator('.tour-spotlight');
+  await expect(overlay).toBeVisible();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 01 / 13');
+  await expect(page.locator('.tour-title')).toHaveText('Navegue por quatro vistas');
+  await expect(page.locator('[data-action="tour-prev"]')).toBeDisabled();
+
+  // O recorte envolve o elemento real iluminado, com respiro em volta.
+  const navBox = await page.locator('.main-nav').boundingBox();
+  const navSpot = await spotlight.boundingBox();
+  assert(navBox && navSpot, 'navegacao e recorte precisam estar posicionados');
+  expect(navSpot.x).toBeLessThanOrEqual(navBox.x + 1);
+  expect(navSpot.y).toBeLessThanOrEqual(navBox.y + 1);
+  expect(navSpot.x + navSpot.width).toBeGreaterThanOrEqual(navBox.x + navBox.width - 1);
+  expect(navSpot.y + navSpot.height).toBeGreaterThanOrEqual(navBox.y + navBox.height - 1);
+
+  // Avancar mantem a visao atual e atualiza o recorte para o proximo alvo.
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 02 / 13');
+  await expect(page.locator('.tour-title')).toHaveText('Confira de onde vêm os dados');
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 03 / 13');
+  await expect(page.locator('.metric-grid')).toBeVisible();
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 04 / 13');
+  await expect(page.locator('.panel-attention')).toBeVisible();
+
+  // A partir daqui o tour troca de vista sozinho.
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.nav-link[data-view="inventory"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 05 / 13');
+  const tableBox = await page.locator('.inventory-table').boundingBox();
+  const tableSpot = await spotlight.boundingBox();
+  assert(tableBox && tableSpot, 'tabela e recorte precisam estar posicionados');
+  expect(tableSpot.x).toBeLessThanOrEqual(tableBox.x + 1);
+  expect(tableSpot.x + tableSpot.width).toBeGreaterThanOrEqual(tableBox.x + tableBox.width - 1);
+
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.nav-link[data-view="runbooks"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.runbook-nav')).toBeVisible();
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.nav-link[data-view="guide"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.guide-hero')).toBeVisible();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 07 / 13');
+  // A fase de fluxos continua depois: o botao ainda avanca, nao conclui.
+  await expect(page.locator('[data-action="tour-next"]')).toHaveText('Próximo');
+  await expect(page.locator('[data-action="tour-prev"]')).toBeEnabled();
+
+  // Esc encerra sem perder a navegacao e a entrada segue na vista Guia.
+  await page.keyboard.press('Escape');
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('.nav-link[data-view="guide"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.heading-actions [data-action="start-tour"]')).toBeVisible();
+
+  // Fora do guia o botao nao aparece.
+  await page.locator('.nav-link[data-view="overview"]').click();
+  await expect(page.locator('.heading-actions [data-action="start-tour"]')).toHaveCount(0);
+});
+
+test('tour unico segue para os fluxos de importar arquivo e gerar a configuracao', async ({ page }) => {
+  await openDashboard(page, 'missing');
+
+  // O percurso continua apos a fase de vistas: comecamos na Guia e
+  // avancamos ate o primeiro passo dos fluxos.
+  await page.locator('.nav-link[data-view="guide"]').click();
+  await page.locator('.heading-actions [data-action="start-tour"]').click();
+  const overlay = page.locator('.tour-overlay');
+  const spotlight = page.locator('.tour-spotlight');
+  for (let step = 0; step < 7; step++) await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 08 / 13');
+  await expect(page.locator('.tour-title')).toHaveText('Importe um relatório');
+  await expect(page.locator('#config-modal')).toBeHidden();
+
+  // Recorte em volta do proprio botao de importacao.
+  const importBox = await page.locator('.import-action').boundingBox();
+  const importSpot = await spotlight.boundingBox();
+  assert(importBox && importSpot, 'importacao e recorte precisam estar posicionados');
+  expect(importSpot.x).toBeLessThanOrEqual(importBox.x + 1);
+  expect(importSpot.x + importSpot.width).toBeGreaterThanOrEqual(importBox.x + importBox.width - 1);
+
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 09 / 13');
+  await expect(page.locator('.source-banner')).toBeVisible();
+
+  // O resultado importado aparece no inventario, com o recorte na tabela.
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.nav-link[data-view="inventory"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.inventory-table')).toBeVisible();
+
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.nav-link[data-view="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#config-modal')).toBeHidden();
+  await expect(page.locator('.tour-title')).toHaveText('Gere a configuração do monitor');
+
+  // O passo do gerador abre o modal real e ilumina o formulario.
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('#config-modal')).toBeVisible();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 12 / 13');
+  const formBox = await page.locator('#config-form').boundingBox();
+  const formSpot = await spotlight.boundingBox();
+  assert(formBox && formSpot, 'formulario e recorte precisam estar posicionados');
+  expect(formSpot.y).toBeLessThanOrEqual(formBox.y + 1);
+  expect(formSpot.y + formSpot.height).toBeGreaterThanOrEqual(formBox.y + formBox.height - 1);
+  expect(formSpot.x).toBeLessThanOrEqual(formBox.x + 1);
+  expect(formSpot.x + formSpot.width).toBeGreaterThanOrEqual(formBox.x + formBox.width - 1);
+
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 13 / 13');
+  await expect(page.locator('#config-modal')).toBeVisible();
+  await expect(page.locator('[data-action="tour-next"]')).toHaveText('Concluir');
+
+  // Voltar para o botao fecha o modal; avancar de novo reabre.
+  await page.locator('[data-action="tour-prev"]').click();
+  await page.locator('[data-action="tour-prev"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 11 / 13');
+  await expect(page.locator('#config-modal')).toBeHidden();
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('#config-modal')).toBeVisible();
+
+  // Concluir desfaz overlay e modal de uma vez.
+  await page.locator('[data-action="tour-next"]').click();
+  await page.locator('[data-action="tour-next"]').click();
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('#config-modal')).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Tour concluído');
+
+  // Esc tambem encerra com o modal aberto, sem deixar a pagina presa.
+  await page.locator('.nav-link[data-view="guide"]').click();
+  await page.locator('.heading-actions [data-action="start-tour"]').click();
+  for (let step = 0; step < 11; step++) await page.locator('[data-action="tour-next"]').click();
+  await expect(page.locator('.tour-count')).toHaveText('PASSO 12 / 13');
+  await expect(page.locator('#config-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('#config-modal')).toBeHidden();
 });
 
 test('importacao local do relatorio Playwright troca a origem dos dados', async ({ page }) => {
@@ -381,4 +531,81 @@ test('gerador de allowlist aceita alvo local de loopback com aviso', async ({ pa
   await page.locator('#cfg-url').fill('http://meu-site.com/simulador/');
   await expect(page.locator('#config-errors')).toContainText('HTTPS');
   await expect(page.locator('#config-download')).toBeDisabled();
+});
+
+test('exportar pdf usa a impressao do navegador e imprime o rodape com o contrato', async ({ page }) => {
+  await openDashboard(page, 'packaged-live');
+  await expect(page.locator('.source-banner.source-monitor')).toContainText('EXECUÇÃO REAL MAIS RECENTE');
+
+  // window.print e substituido para nao abrir o dialogo real de impressao.
+  await page.evaluate(() => {
+    const target = globalThis as unknown as { printCalls: number; print: () => void };
+    target.printCalls = 0;
+    target.print = () => { target.printCalls += 1; };
+  });
+
+  // O botao de exportacao fica restrito a aba Simuladores (inventario);
+  // a visao geral nao o oferece.
+  const exportButton = page.locator('.heading-actions [data-action="export-pdf"]');
+  await expect(exportButton).toHaveCount(0);
+  await page.locator('.nav-link[data-view="inventory"]').click();
+  await expect(exportButton).toBeVisible();
+  await exportButton.click();
+  await expect.poll(() => page.evaluate(
+    () => (globalThis as unknown as { printCalls: number }).printCalls,
+  )).toBe(1);
+
+  // A vista de impressao dedicada abre com o relatorio enxuto:
+  // execucao, tabela por simulador e as evidencias da execucao.
+  await expect(page.locator('.report-sheet')).toBeVisible();
+  await expect(page.locator('.report-sheet h1')).toHaveText('Execução real');
+  await expect(page.locator('.report-facts')).toContainText('Gatilho');
+  await expect(page.locator('.report-table tbody tr')).toHaveCount(2);
+  await expect(page.locator('.report-evidence')).toHaveCount(2);
+
+  // O rodape carimba o contrato na folha do relatorio.
+  await expect(page.locator('.print-footer')).toContainText('schemaVersion 1.0.0');
+  await expect(page.locator('.print-footer')).toContainText('execução real');
+
+  // Na midia print a navegacao e as acoes do preview somem; so resta o relatorio.
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await expect(page.locator('.report-actions')).toBeHidden();
+  await expect(page.locator('.report-sheet')).toBeVisible();
+  await expect(page.locator('.print-footer')).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+
+  // Voltar ao painel restaura a interface na aba Simuladores, onde a
+  // exportacao continua disponivel; visao geral e guia nao a oferecem.
+  await page.locator('[data-action="back-to-panel"]').click();
+  await expect(page.locator('.report-sheet')).toHaveCount(0);
+  await expect(page.locator('.heading-actions [data-action="export-pdf"]')).toBeVisible();
+  await page.locator('.nav-link[data-view="overview"]').click();
+  await expect(page.locator('[data-action="export-pdf"]')).toHaveCount(0);
+  await page.locator('.nav-link[data-view="guide"]').click();
+  await expect(page.locator('[data-action="export-pdf"]')).toHaveCount(0);
+});
+
+test('rodape do pdf em modo demonstrativo nao inventa contrato nem execucao', async ({ page }) => {
+  await openDashboard(page, 'missing');
+
+  const footer = page.locator('.print-footer');
+  await expect(footer).toContainText('amostra demonstrativa');
+  await expect(footer).not.toContainText('schemaVersion');
+  await expect(footer).not.toContainText('execução real');
+
+  // A vista de impressao dedicada tambem nao inventa contrato nem execucao.
+  await page.evaluate(() => {
+    const target = globalThis as unknown as { print: () => void };
+    target.print = () => {};
+  });
+  await page.locator('.nav-link[data-view="inventory"]').click();
+  await page.locator('.heading-actions [data-action="export-pdf"]').click();
+  await expect(page.locator('.report-sheet')).toBeVisible();
+  await expect(page.locator('.report-sheet h1')).toHaveText('Amostra demonstrativa');
+  await expect(page.locator('.report-sheet')).toContainText('DADOS DEMONSTRATIVOS');
+  await expect(page.locator('.report-sheet')).not.toContainText('schemaVersion');
+  await expect(page.locator('.report-sheet')).not.toContainText('execução real');
+  // O titulo da pagina vira o nome padrao do arquivo salvo pelo navegador.
+  await expect(page).toHaveTitle('SimuWatch — Amostra demonstrativa');
 });

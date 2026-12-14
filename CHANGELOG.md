@@ -4,6 +4,17 @@ Todas as mudanças notáveis do SimuWatch são registradas neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 o versionamento segue o [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## 1.1.0 - 2026-12-13
+
+### Adicionado
+
+- Exportação do relatório em PDF pelo painel: botão **Exportar PDF** na aba Simuladores abre uma vista de impressão dedicada — folha de relatório com proveniência, bloco de execução, resumo, tabela por simulador, verificações detalhadas, evidências e rodapé carimbado — e dispara a rotina de impressão do próprio navegador (`window.print()`), que gera o arquivo em A4 pela folha `@media print`. O título da página vira o nome padrão do arquivo salvo. Sem novas dependências, sem backend e sem alteração de contrato: os schemas permanecem em `schemaVersion` `1.0.0`, e uma amostra demonstrativa nunca imprime contrato nem execução real.
+- Tour guiado com spotlight, em um único percurso de 13 passos iniciado pelo botão **Fazer tour** na vista Guia: um balão com contador `N / total`, título, texto, Anterior/Próximo/Fechar e recorte iluminado sobre o elemento real de cada passo. O percurso tem duas fases — primeiro as quatro vistas (navegação, origem dos dados, indicadores, triagem, inventário, runbooks e guia), depois os fluxos de importar arquivo e gerar a configuração, abrindo o modal real do gerador no passo do formulário e da pré-visualização, fechando-o ao voltar/concluir e preservando foco e navegação por teclado (Esc e Tab-trap). O tour troca de vista sozinho, bloqueia a rolagem enquanto está aberto e não faz nenhuma requisição — é derivação visual dos dados já renderizados.
+
+### Alterado
+
+- O topo do painel passa a ter um único botão de demonstração, **Cenários mock**: ele carrega os cenários de teste locais e some quando já se está neles. O botão **Amostra cenográfica** foi removido — a amostra deixou de ser um modo selecionável e permanece apenas como fallback quando não há resultado publicado; a volta a partir dos cenários mock ou de um arquivo importado é pelos botões **Execução real** e **Atualizar execução**, ou recarregando a página.
+
 ## 1.0.1 - 2026-12-13
 
 ### Corrigido

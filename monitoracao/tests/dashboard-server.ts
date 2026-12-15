@@ -93,7 +93,9 @@ function packagedLiveReport(): any {
 }
 
 function sendMonitorFile(res: ServerResponse, file: 'latest' | 'index', monitorMode: MonitorMode): void {
-  if (monitorMode === 'missing') {
+  // packaged-live simula um build que so tem o relatorio live empacotado:
+  // sem ./monitor-data/ publicado, o painel precisa cair no fallback.
+  if (monitorMode === 'missing' || monitorMode === 'packaged-live') {
     send(res, 404, 'Monitor data not published.', 'text/plain; charset=utf-8');
     return;
   }
@@ -198,7 +200,11 @@ export function createDashboardServer(
     }
 
     if (urlPath === '/dashboard/public/data/live-report.json') {
-      if (monitorMode === 'packaged-live') {
+      // packaged-live: o build so tem o relatorio live empacotado (sem
+      // ./monitor-data/). ready: os dois existem, como no GitHub Pages
+      // real — publicado fresco e snapshot antigo no bundle. Nesse caso o
+      // publicado tem que vencer, senao o painel gruda no snapshot do build.
+      if (monitorMode === 'packaged-live' || monitorMode === 'ready') {
         send(res, 200, JSON.stringify(packagedLiveReport()), contentTypes['.json']);
       } else {
         send(res, 404, 'No packaged live report.', 'text/plain; charset=utf-8');

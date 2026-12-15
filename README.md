@@ -2,7 +2,7 @@
 
 [![Painel ao Vivo](https://img.shields.io/badge/Painel-ao%20vivo-2f795f?style=flat)](https://laas26.github.io/simuwatch/#inicio)
 [![CI](https://img.shields.io/github/actions/workflow/status/laas26/simuwatch/synthetic-monitor.yml?branch=develop&style=flat&label=CI)](https://github.com/laas26/simuwatch/actions/workflows/synthetic-monitor.yml)
-![Versão](https://img.shields.io/badge/Vers%C3%A3o-1.1.0-425466?style=flat)
+![Versão](https://img.shields.io/badge/Vers%C3%A3o-1.1.1-425466?style=flat)
 
 > **SimuWatch** é um projeto independente. Logotipo, nome e aplicações pertencem ao próprio projeto; qualquer cópia, fork ou derivação não implica parceria ou afiliação.
 

@@ -2024,6 +2024,29 @@ app.addEventListener('drop', (event) => {
   importFile(files[0]);
 });
 
+// Evidência registrada na execução mas não publicada na origem (no Pages não
+// existe monitoracao/out/): o navegador falharia com ícone de imagem quebrada.
+// O aviso honesto substitui o elemento que falhou; o listener fica no app para
+// sobreviver aos re-renders, que trocam os filhos por inteiro.
+app.addEventListener('error', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLImageElement)) return;
+  const link = target.closest('a.execution-image-link, a.evidence-image-link');
+  if (link) {
+    const notice = document.createElement('div');
+    notice.className = 'evidence-unavailable';
+    notice.textContent = 'Captura não publicada nesta origem.';
+    link.replaceWith(notice);
+    return;
+  }
+  if (target.classList.contains('report-evidence')) {
+    const notice = document.createElement('p');
+    notice.className = 'report-evidence-missing';
+    notice.textContent = 'Captura não publicada nesta origem.';
+    target.replaceWith(notice);
+  }
+}, true);
+
 async function fetchDashboardJson(relativePath: string, name: string): Promise<unknown> {
   let response: Response;
   try {

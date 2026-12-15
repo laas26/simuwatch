@@ -4,6 +4,16 @@ Todas as mudanças notáveis do SimuWatch são registradas neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 o versionamento segue o [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## 1.1.1 - 2026-12-15
+
+### Alterado
+
+- O logo `logo-simuwatch.svg` perde o traço verde da marca no extremo direito, deixando apenas o glifo e o wordmark. A alteração é cosmética: o painel usa `icon-simuwatch.svg` e nada de comportamento ou contrato muda com ela.
+
+### Corrigido
+
+- O painel passa a dar prioridade ao resultado publicado em `./monitor-data/` sobre o relatório live empacotado no build (`public/data/live-report.json`). Antes o empacotado era consultado primeiro e, quando existia, era usado sem checar o `latest.json` publicado — então o GitHub Pages mostrava o snapshot versionado no repositório (execução de ~95 h atrás, sinalizada como desatualizada) mesmo com a branch `monitor-data` sendo atualizada a cada execução agendada. Agora o publicado é a fonte viva e o empacotado só entra como fallback (página local e builds sem a branch); os testes E2E cobrem os dois mundos, inclusive o caso em que os dois coexistem no Pages.
+
 ## 1.1.0 - 2026-12-13
 
 ### Adicionado

@@ -29,6 +29,10 @@ async function openDashboard(page: Page, monitorMode: MonitorMode): Promise<void
   await page.goto(`${server.url}dashboard/`);
 }
 
+// No modo ready o ./monitor-data/ publicado coexiste com o relatorio live
+// empacotado no build (como no GitHub Pages). O publicado tem que vencer:
+// se a prioridade regredir para o empacotado, o banner vira "EXECUÇÃO REAL"
+// e run/commit deixam de ser os do latest.json publicado.
 test('modo ready exibe dados automaticos, run e historico publicado', async ({ page }) => {
   await openDashboard(page, 'ready');
 

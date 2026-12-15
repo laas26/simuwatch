@@ -2089,6 +2089,73 @@ async function loadMonitorData({ manual = false, auto = false }: MonitorLoadOpti
   state.monitorError = null;
   if (manual) render();
 
+  // O dado publicado em ./monitor-data/ é a fonte viva no GitHub Pages: o
+  // workflow o atualiza a cada execução e o deploy o copia para o site.
+  // Ele tem prioridade sobre o relatório empacotado no build, que só entra
+  // como fallback (página local e builds sem a branch). Na ordem contrária
+  // o painel gruda para sempre no snapshot versionado no repositório.
+  const [latestOutcome, indexOutcome] = await Promise.allSettled([
+    fetchMonitorJson('latest.json'),
+    fetchMonitorJson('index.json'),
+  ]);
+  if (token !== monitorLoadToken) return;
+
+  state.monitorIndex = null;
+  if (indexOutcome.status === 'fulfilled') {
+    const validation = validateMonitorIndex(indexOutcome.value);
+    if (validation.ok) state.monitorIndex = indexOutcome.value as MonitorIndex;
+  }
+
+  // Falha do dado publicado, usada só se nem o publicado nem o empacotado
+  // forem aproveitáveis: missing, error ou invalid.
+  let publishedFailure: { state: 'missing' | 'error' | 'invalid'; message: string; notify: string } | null = null;
+  let publishedPayload: unknown = null;
+  if (latestOutcome.status === 'rejected') {
+    const error = latestOutcome.reason as { status?: number } | undefined;
+    const missing = error?.status === 404;
+    const message = missing
+      ? 'Nenhum latest.json publicado. O painel permanece demonstrativo até o workflow gerar dados.'
+      : errorText(latestOutcome.reason);
+    publishedFailure = { state: missing ? 'missing' : 'error', message, notify: message };
+  } else {
+    const validation = validateMonitorPayload(latestOutcome.value);
+    if (validation.ok) {
+      publishedPayload = latestOutcome.value;
+    } else {
+      const message = `O latest.json não segue o contrato: ${validation.errors.slice(0, 3).join('; ')}`;
+      publishedFailure = { state: 'invalid', message, notify: 'O arquivo de monitoramento é inválido.' };
+    }
+  }
+
+  if (publishedPayload !== null) {
+    try {
+      const adapted = adaptMonitorResult(publishedPayload, CATALOG);
+      state.monitor = adapted;
+      state.monitorOrigin = 'published';
+      state.monitorState = 'ready';
+      state.monitorStale = isMonitorStale(adapted.generatedAt);
+      state.monitorLoadedAt = new Date().toISOString();
+      if (state.source === 'monitor' && state.monitorView === 'automatic') {
+        state.imported = adapted;
+      } else if (state.source === 'demo') {
+        state.imported = adapted;
+        state.source = 'monitor';
+        state.monitorView = 'automatic';
+        state.selectedId = null;
+        state.preview = false;
+        normalizeStatusFilter();
+      }
+      render();
+      if (manual) {
+        notify(state.monitorStale?.stale ? 'Monitoramento atualizado, mas o resultado está desatualizado.' : 'Monitoramento atualizado.');
+      }
+      return;
+    } catch (error) {
+      publishedFailure = { state: 'invalid', message: errorText(error), notify: 'Não foi possível adaptar o monitoramento.' };
+    }
+  }
+
+  // Fallback: o relatório empacotado no build, quando existe e é live.
   const packagedOutcome = await Promise.allSettled([
     fetchDashboardJson(LIVE_REPORT_PATH, 'live-report.json'),
   ]);
@@ -2126,65 +2193,13 @@ async function loadMonitorData({ manual = false, auto = false }: MonitorLoadOpti
     }
   }
 
-  const [latestOutcome, indexOutcome] = await Promise.allSettled([
-    fetchMonitorJson('latest.json'),
-    fetchMonitorJson('index.json'),
-  ]);
-  if (token !== monitorLoadToken) return;
-
-  state.monitorIndex = null;
-  if (indexOutcome.status === 'fulfilled') {
-    const validation = validateMonitorIndex(indexOutcome.value);
-    if (validation.ok) state.monitorIndex = indexOutcome.value as MonitorIndex;
-  }
-
-  if (latestOutcome.status === 'rejected') {
-    const error = latestOutcome.reason as { status?: number } | undefined;
-    state.monitorState = error?.status === 404 ? 'missing' : 'error';
-    state.monitorError = error?.status === 404
-      ? 'Nenhum latest.json publicado. O painel permanece demonstrativo até o workflow gerar dados.'
-      : errorText(error);
-    render();
-    if (manual) notify(state.monitorError, 'error');
-    return;
-  }
-
-  const validation = validateMonitorPayload(latestOutcome.value);
-  if (!validation.ok) {
-    state.monitorState = 'invalid';
-    state.monitorError = `O latest.json não segue o contrato: ${validation.errors.slice(0, 3).join('; ')}`;
-    render();
-    if (manual) notify('O arquivo de monitoramento é inválido.', 'error');
-    return;
-  }
-
-  try {
-    const adapted = adaptMonitorResult(latestOutcome.value, CATALOG);
-    state.monitor = adapted;
-    state.monitorOrigin = 'published';
-    state.monitorState = 'ready';
-    state.monitorStale = isMonitorStale(adapted.generatedAt);
-    state.monitorLoadedAt = new Date().toISOString();
-    if (state.source === 'monitor' && state.monitorView === 'automatic') {
-      state.imported = adapted;
-    } else if (state.source === 'demo') {
-      state.imported = adapted;
-      state.source = 'monitor';
-      state.monitorView = 'automatic';
-      state.selectedId = null;
-      state.preview = false;
-      normalizeStatusFilter();
-    }
-    render();
-    if (manual) {
-      notify(state.monitorStale?.stale ? 'Monitoramento atualizado, mas o resultado está desatualizado.' : 'Monitoramento atualizado.');
-    }
-  } catch (error) {
-    state.monitorState = 'invalid';
-    state.monitorError = errorText(error);
-    render();
-    if (manual) notify('Não foi possível adaptar o monitoramento.', 'error');
-  }
+  // Nada aproveitável: o estado e o aviso vêm do dado publicado, que é a
+  // fonte declarada do painel.
+  const failure = publishedFailure ?? { state: 'invalid' as const, message: 'Não foi possível carregar o monitoramento.', notify: 'Não foi possível carregar o monitoramento.' };
+  state.monitorState = failure.state;
+  state.monitorError = failure.message;
+  render();
+  if (manual) notify(failure.notify, 'error');
 }
 
 const MONITOR_REFRESH_MS = 5 * 60_000;

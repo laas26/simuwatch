@@ -18,7 +18,7 @@ const contentTypes: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
-const MONITOR_MODES = ['ready', 'missing', 'invalid', 'stale', 'index-missing', 'error', 'packaged-live', 'pages'] as const;
+const MONITOR_MODES = ['ready', 'missing', 'invalid', 'stale', 'index-missing', 'error', 'packaged-live', 'pages', 'evidence-missing'] as const;
 
 export type MonitorMode = (typeof MONITOR_MODES)[number];
 
@@ -114,7 +114,15 @@ function sendMonitorFile(res: ServerResponse, file: 'latest' | 'index', monitorM
   const payloads = monitorMode === 'stale'
     ? payloadsAged(72)
     : payloadsAged(0);
-  send(res, 200, JSON.stringify(file === 'latest' ? payloads.latest : payloads.index), contentTypes['.json']);
+  const payload = file === 'latest' ? payloads.latest : payloads.index;
+  // evidence-missing simula o GitHub Pages: a execução registra a captura em
+  // monitoracao/out/, mas o arquivo não é publicado na origem e o PNG 404.
+  if (monitorMode === 'evidence-missing' && file === 'latest') {
+    for (const monitor of payload.monitors ?? []) {
+      monitor.evidence = { screenshotPath: 'monitoracao/out/evidences/captura-nao-publicada.png' };
+    }
+  }
+  send(res, 200, JSON.stringify(payload), contentTypes['.json']);
 }
 
 function safeDashboardFile(urlPath: string): string | null {

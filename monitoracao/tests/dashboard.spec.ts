@@ -159,6 +159,20 @@ test('modo error avisa indisponibilidade sem quebrar a interface', async ({ page
   await expect(page.locator('.nav-link[data-view="inventory"]')).toBeVisible();
 });
 
+test('evidencia registrada mas nao publicada na origem vira aviso em vez de imagem quebrada', async ({ page }) => {
+  await openDashboard(page, 'evidence-missing');
+
+  // A galeria entra na viewport para o lazy-load tentar carregar os PNGs;
+  // como o arquivo não existe na origem, o img falha e é substituído.
+  await page.locator('.execution-gallery').scrollIntoViewIfNeeded();
+
+  await expect(page.locator('.execution-image-link img')).toHaveCount(0);
+  const notices = page.locator('.evidence-unavailable');
+  await expect(notices).toHaveCount(2);
+  await expect(notices.first()).toContainText('Captura não publicada nesta origem.');
+  await expect(page.locator('.execution-card')).toHaveCount(2);
+});
+
 test('inventario lista os 2 simuladores proprios e runbooks abrem normalmente', async ({ page }) => {
   await openDashboard(page, 'missing');
 
@@ -350,7 +364,10 @@ test('importacao local do relatorio Playwright troca a origem dos dados', async 
 test('importacao do resultado normalizado mostra interação e screenshot no detalhe', async ({ page }) => {
   await openDashboard(page, 'missing');
   const result = JSON.parse(fs.readFileSync(path.resolve(here, '../fixtures/monitor-result.example.json'), 'utf8'));
-  result.monitors[0].evidence = { screenshotPath: 'monitoracao/out/evidences/mock-2026-12-08T12-00-00-000Z.png' };
+  // Caminho de um PNG que existe no build servido: o detalhe tem que renderizar
+  // a imagem. O caso do arquivo não publicado é coberto pelo modo
+  // evidence-missing, que espera o aviso honesto no lugar da imagem quebrada.
+  result.monitors[0].evidence = { screenshotPath: './public/evidences/live-arena-sumo.png' };
   result.monitors[0].interaction = { executed: true, responded: true, actionsCount: 2 };
 
   await page.setInputFiles('#report-file', {
@@ -364,7 +381,7 @@ test('importacao do resultado normalizado mostra interação e screenshot no det
   await expect(page.locator('.monitor-facts')).toContainText('resposta visual detectada');
   await expect(page.locator('.evidence-image-link img')).toHaveAttribute(
     'src',
-    '../monitoracao/out/evidences/mock-2026-12-08T12-00-00-000Z.png',
+    './public/evidences/live-arena-sumo.png',
   );
 });
 

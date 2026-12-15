@@ -56,6 +56,31 @@ jobs:
           test -f dashboard/dist/index.html
           find dashboard/dist/simuladores -type f | sort >> "$GITHUB_STEP_SUMMARY"
 
+      # O artifact do painel precisa carregar o mesmo histórico publicado que
+      # o prepare-pages do synthetic-monitor publica. Sem este passo, cada
+      # push apaga o monitor-data do Pages e o painel fica no fallback até a
+      # próxima execução agendada restaurar o dado.
+      - name: Incluir o histórico publicado (monitor-data)
+        continue-on-error: true
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: monitor-data
+          path: monitor-data-src
+          persist-credentials: false
+
+      - name: Copiar monitor-data para o artifact
+        run: |
+          set -euo pipefail
+          if [ -f monitor-data-src/latest.json ]; then
+            mkdir -p dashboard/dist/monitor-data
+            git -C monitor-data-src archive HEAD | tar -x -C dashboard/dist/monitor-data
+            test -f dashboard/dist/monitor-data/latest.json
+            test -f dashboard/dist/monitor-data/index.json
+            find dashboard/dist/monitor-data -maxdepth 5 -type f | sort >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "monitor-data ausente; este deploy publica o painel sem o histórico publicado." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Preparar Pages
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:

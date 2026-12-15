@@ -2,7 +2,7 @@
 
 ### Sobre o documento
 
-Este PRD define os requisitos da segunda fase do SimuWatch, correspondente à seção [Evoluções futuras](arquitetura.md#evoluções-futuras). A fase 1 está entregue e documentada e o projeto está na versão `v1.1.0`; este documento serve de base para construir a fase 2 sem reabrir decisões já tomadas.
+Este PRD define os requisitos da segunda fase do SimuWatch, correspondente à seção [Evoluções futuras](arquitetura.md#evoluções-futuras). A fase 1 está entregue e documentada (desde a `v1.1.0`); este documento serve de base para construir a fase 2 sem reabrir decisões já tomadas.
 
 ## Contexto
 

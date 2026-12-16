@@ -1,13 +1,18 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import type { Browser, BrowserContext } from '@playwright/test';
+import { collectAlerts, dedupeAlerts } from '../lib/alerts.js';
+import type { Alert } from '../lib/alerts.js';
 import { loadAllowlist, localHttpEnabled, validateAllowlist, validateLiveTarget } from '../lib/allowlist.js';
 import { checkRoute } from '../lib/checks.js';
 import { buildResult, writeJson } from '../lib/normalize.js';
 import { syncDashboardReport } from '../lib/dashboard-assets.js';
 import { durationSince, nowIso, sanitizeError } from '../lib/time.js';
 import type { AllowlistRoute, MonitorResult, MonitorResultEntry, MonitorTarget, Trigger } from '../lib/types.js';
+import { sendAlert } from '../lib/webhooks.js';
+import type { AlertWebhookConfig } from '../lib/webhooks.js';
 import { createMockServer } from '../tests/mock-server.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -116,6 +121,66 @@ function unknownMonitor(
   };
 }
 
+const DEFAULT_ALERT_WEBHOOKS: AlertWebhookConfig[] = [
+  { type: 'slack' },
+  { type: 'discord' },
+  { type: 'email' },
+];
+
+const DEFAULT_ALERT_STATE_FILE = path.join(monitorDir, 'out', 'alert-state.json');
+
+export interface DispatchLiveAlertsOptions {
+  config?: AlertWebhookConfig[];
+  seen?: Set<string>;
+  stateFile?: string;
+}
+
+function readAlertState(file: string): Set<string> {
+  try {
+    if (!fs.existsSync(file)) return new Set();
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { seen?: unknown }).seen)) {
+      return new Set();
+    }
+    const keys = (parsed as { seen: unknown[] }).seen.filter(
+      (item): item is string => typeof item === 'string',
+    );
+    return new Set(keys);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeAlertState(file: string, seen: Set<string>): void {
+  writeJson(file, { seen: [...seen].sort() });
+}
+
+export async function dispatchLiveAlerts(
+  result: MonitorResult,
+  options: DispatchLiveAlertsOptions = {},
+): Promise<Alert[]> {
+  if (result.target.kind !== 'live') return [];
+
+  const currentAlerts = collectAlerts(result);
+  const activeKeys = new Set(currentAlerts.map((alert) => alert.dedupKey));
+  const managesOwnState = options.seen === undefined;
+  const stateFile = options.stateFile ?? DEFAULT_ALERT_STATE_FILE;
+  const seen = options.seen ?? readAlertState(stateFile);
+
+  // Um incidente resolvido ou com status alterado deixa de suprimir alertas futuros.
+  for (const key of [...seen]) {
+    if (!activeKeys.has(key)) seen.delete(key);
+  }
+
+  const fresh = dedupeAlerts(currentAlerts, seen);
+  for (const alert of fresh) {
+    await sendAlert(alert, options.config ?? DEFAULT_ALERT_WEBHOOKS);
+  }
+
+  if (managesOwnState) writeAlertState(stateFile, seen);
+  return fresh;
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.mode !== 'mock' && args.mode !== 'live') {
@@ -196,6 +261,7 @@ async function main(): Promise<void> {
   const dashboardAssets = args.mode === 'live'
     ? syncDashboardReport(monitorDir, result, 'live')
     : null;
+  const alertsSent = await dispatchLiveAlerts(result);
 
   const failed = result.monitors.some((monitor) => monitor.status !== 'up');
   console.log(JSON.stringify({
@@ -204,13 +270,17 @@ async function main(): Promise<void> {
     summary: result.summary,
     outFile,
     dashboardAssets,
+    alertsSent: alertsSent.length,
     failed,
   }, null, 2));
 
   process.exitCode = failed ? 1 : 0;
 }
 
-main().catch((error) => {
-  console.error(`Falha no monitoramento: ${sanitizeError(error)}`);
-  process.exitCode = 1;
-});
+const isCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isCli) {
+  main().catch((error) => {
+    console.error(`Falha no monitoramento: ${sanitizeError(error)}`);
+    process.exitCode = 1;
+  });
+}

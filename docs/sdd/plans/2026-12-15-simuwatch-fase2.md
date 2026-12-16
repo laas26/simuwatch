@@ -71,15 +71,15 @@
 
 **Interfaces:**
 - Consumes: `collectAlerts`, `dedupeAlerts` (Task 1), `sendAlert` (Task 2).
-- Produces: após `buildResult`, se `target.kind === 'live'`, os alertas são coletados, deduplicados e enviados; modo mock não envia (RF-4).
+- Produces: `dispatchLiveAlerts(result: MonitorResult, options?: { config?: AlertWebhookConfig[]; seen?: Set<string>; stateFile?: string }): Promise<Alert[]>` exportado de `run-monitor.ts`; após `buildResult`, se `target.kind === 'live'`, os alertas são coletados, deduplicados (estado persistido em `out/alert-state.json`) e enviados; modo mock não envia (RF-4). A saída do runner inclui `alertsSent`.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/run-monitor-alerts.test.ts`: modo mock não envia; modo live com monitor `down`/`degraded` envia para os webhooks configurados.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/run-monitor-alerts.test.ts`: modo mock não envia; modo live com monitor `down`/`degraded` envia para os webhooks configurados.
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar a chamada condicionada a `target.kind === 'live'`.**
+- [x] **Step 3: Implementar a chamada condicionada a `target.kind === 'live'`.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
 ### Task 4: Módulo de SLA (`monitoracao/lib/sla.ts`)
 

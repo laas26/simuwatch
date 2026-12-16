@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-15T22:13:19.523Z",
+  "generatedAt": "2026-12-16T08:36:49.358Z",
   "latest": {
-    "runId": "49660321789",
+    "runId": "49754717970",
     "attempt": 1,
-    "generatedAt": "2026-12-15T22:12:57.116Z",
-    "startedAt": "2026-12-15T22:12:50.256Z",
-    "finishedAt": "2026-12-15T22:12:57.116Z",
+    "generatedAt": "2026-12-16T08:36:24.656Z",
+    "startedAt": "2026-12-16T08:36:16.055Z",
+    "finishedAt": "2026-12-16T08:36:24.656Z",
     "overallStatus": "up",
     "source": "automatic",
     "target": {
@@ -26,11 +26,40 @@
         "unknown": 4
       }
     },
-    "path": "history/2026/12/15/49660321789-1.json",
-    "commit": "0344870625ff7a31b0fbb28d28e4d5c5993b1c26",
+    "path": "history/2026/12/16/49754717970-1.json",
+    "commit": "cc055da798d17ba8281a2abff2f566f08d086fa8",
     "branch": "develop"
   },
   "runs": [
+    {
+      "runId": "49754717970",
+      "attempt": 1,
+      "generatedAt": "2026-12-16T08:36:24.656Z",
+      "startedAt": "2026-12-16T08:36:16.055Z",
+      "finishedAt": "2026-12-16T08:36:24.656Z",
+      "overallStatus": "up",
+      "source": "automatic",
+      "target": {
+        "kind": "live",
+        "baseUrl": "https://laas26.github.io/"
+      },
+      "summary": {
+        "total": 2,
+        "tested": 2,
+        "up": 2,
+        "degraded": 0,
+        "down": 0,
+        "unknown": 0,
+        "checks": {
+          "pass": 14,
+          "fail": 0,
+          "unknown": 4
+        }
+      },
+      "path": "history/2026/12/16/49754717970-1.json",
+      "commit": "cc055da798d17ba8281a2abff2f566f08d086fa8",
+      "branch": "develop"
+    },
     {
       "runId": "49660321789",
       "attempt": 1,

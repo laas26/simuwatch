@@ -1031,6 +1031,31 @@ body.print-mode .print-footer { display: block; }
 
 @keyframes tour-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* ---------- SLA semanal (fase 2): gráficos SVG por rota ---------- */
+.sla-summary-panel { margin-bottom: 14px; }
+.sla-route-list { display: grid; gap: 14px; }
+.sla-route-panel { display: grid; gap: 12px; }
+.sla-route-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sla-route-heading h4 { margin: 3px 0 0; font: 13px/1.4 var(--mono); color: var(--ink); word-break: break-all; }
+.sla-charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sla-chart-card { padding: 12px; border: 1px solid #e1e8e3; border-radius: 7px; background: #fbfcfb; }
+.sla-chart-card h5 { margin: 2px 0 8px; color: #4f6357; font-size: 11px; font-weight: 500; }
+.sla-chart { display: block; height: auto; overflow: visible; }
+.sla-grid-line { stroke: #e5ebe7; stroke-width: 1; stroke-dasharray: 3 3; }
+.sla-axis-line { stroke: #b9c7be; stroke-width: 1; }
+.sla-axis-text { fill: #6f8277; font: 9px var(--mono); }
+.sla-week-text { font-size: 8px; }
+.sla-value-text { fill: #253d32; font: 9px var(--mono); }
+.sla-bar-up { fill: #3f8a63; }
+.sla-bar-degraded { fill: #c98a28; }
+.sla-bar-down { fill: #b54a4a; }
+.sla-line { stroke: #3f8a63; stroke-width: 2; }
+.sla-point { fill: #f6f8f5; stroke: #3f8a63; stroke-width: 2; }
+.sla-chart-empty { margin: 0; color: #6f8277; font-size: 11px; }
+@media (max-width: 780px) {
+  .sla-charts-grid { grid-template-columns: 1fr; }
+}
+
 /* ---------- Exportação de PDF (1.1.0): folha de impressão ----------
    O botão "Exportar PDF" chama window.print(); o navegador gera o
    arquivo (opção "Salvar como PDF"). Aqui só a apresentação muda:

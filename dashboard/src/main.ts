@@ -19,6 +19,9 @@ import type {
 import { normalizeText, parsePlaywrightReport } from './parser.js';
 import type { ParsedReport, ReportAttachment, ReportCase } from './parser.js';
 import { RUNBOOKS } from './runbooks.js';
+import { adaptSlaPayload, validateSlaPayload } from './sla.js';
+import type { SlaReport } from './sla.js';
+import { renderSlaSection } from './charts.js';
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -39,7 +42,7 @@ const DEMO_SCENARIOS_PATH = './public/data/demo-scenarios.json';
 const MAX_MONITOR_BYTES = 5 * 1024 * 1024;
 
 type SourceKind = 'demo' | 'imported' | 'monitor';
-type ViewName = 'overview' | 'inventory' | 'runbooks' | 'guide';
+type ViewName = 'overview' | 'inventory' | 'sla' | 'runbooks' | 'guide';
 type MonitorState = 'idle' | 'loading' | 'ready' | 'missing' | 'invalid' | 'error';
 type MonitorView = 'automatic' | 'mock' | 'imported';
 
@@ -81,6 +84,9 @@ interface AppState {
   monitorError: string | null;
   monitorStale: StaleInfo | null;
   monitorLoadedAt: string | null;
+  // SLA semanal derivado do histórico versionado (fase 2).
+  sla: SlaReport | null;
+  slaError: string | null;
   // Vista de impressão dedicada (1.1.0): preview do relatório em vez do painel.
   printPreview: boolean;
   // Tour guiado (1.1.0): passo atual do spotlight; null = tour inativo.
@@ -107,6 +113,8 @@ const state: AppState = {
   monitorError: null,
   monitorStale: null,
   monitorLoadedAt: null,
+  sla: null,
+  slaError: null,
   printPreview: false,
   tourStep: null,
 };
@@ -132,6 +140,7 @@ const STATUS: Record<string, StatusDetail> = {
 const TITLES: Record<ViewName, [string, string]> = {
   overview: ['Visão geral', 'Saúde do catálogo público'],
   inventory: ['Inventário', 'Simuladores monitorados'],
+  sla: ['SLA', 'Disponibilidade e tempo de resposta por rota'],
   runbooks: ['Operação', 'Runbooks de triagem'],
   guide: ['Guia', 'Como usar o SimuWatch'],
 };
@@ -433,9 +442,11 @@ function pageHeading(): string {
       ? state.source === 'monitor'
         ? 'Inventário do catálogo público; simulador sem monitoramento permanece não testado, nunca aprovado.'
         : 'Inventário do catálogo público; um simulador sem caso importado não é considerado aprovado nem falho.'
-      : state.view === 'guide'
-        ? 'Entenda a finalidade do painel, de onde vêm os dados e como interpretar cada estado antes de agir.'
-        : 'Procedimentos para investigar falhas sem acesso ao código-fonte do site.';
+      : state.view === 'sla'
+        ? 'Disponibilidade semanal e tempo de resposta por rota, calculados do histórico versionado; execuções unknown não contam como sucesso.'
+        : state.view === 'guide'
+          ? 'Entenda a finalidade do painel, de onde vêm os dados e como interpretar cada estado antes de agir.'
+          : 'Procedimentos para investigar falhas sem acesso ao código-fonte do site.';
   const isGuide = state.view === 'guide';
   return `<section class="page-heading">
     <div><p class="eyebrow">${eyebrow} <span class="eyebrow-slash">/</span> SIMUWATCH</p><h1>${title}</h1><p class="page-description">${description}</p></div>
@@ -785,6 +796,10 @@ function renderRunbooks(): string {
     </section>`;
 }
 
+function renderSla(): string {
+  return renderSlaSection(state.sla, { error: state.slaError });
+}
+
 function renderGuide(): string {
   return `<section class="guide-hero">
       <div class="guide-hero-copy">
@@ -1092,9 +1107,11 @@ function render(): void {
     ? renderOverview()
     : state.view === 'inventory'
       ? renderInventory()
-      : state.view === 'guide'
-        ? renderGuide()
-        : renderRunbooks();
+      : state.view === 'sla'
+        ? renderSla()
+        : state.view === 'guide'
+          ? renderGuide()
+          : renderRunbooks();
   app.innerHTML = `<div class="page-wrap">${pageHeading()}${body}${printFooter()}</div>`;
   writeFiltersToUrl();
   // O DOM do tour é externo a #app; uma re-renderização substitui o alvo
@@ -2117,9 +2134,10 @@ async function loadMonitorData({ manual = false, auto = false }: MonitorLoadOpti
   // Ele tem prioridade sobre o relatório empacotado no build, que só entra
   // como fallback (página local e builds sem a branch). Na ordem contrária
   // o painel gruda para sempre no snapshot versionado no repositório.
-  const [latestOutcome, indexOutcome] = await Promise.allSettled([
+  const [latestOutcome, indexOutcome, slaOutcome] = await Promise.allSettled([
     fetchMonitorJson('latest.json'),
     fetchMonitorJson('index.json'),
+    fetchMonitorJson('sla.json'),
   ]);
   if (token !== monitorLoadToken) return;
 
@@ -2127,6 +2145,28 @@ async function loadMonitorData({ manual = false, auto = false }: MonitorLoadOpti
   if (indexOutcome.status === 'fulfilled') {
     const validation = validateMonitorIndex(indexOutcome.value);
     if (validation.ok) state.monitorIndex = indexOutcome.value as MonitorIndex;
+  }
+
+  if (slaOutcome.status === 'fulfilled') {
+    const validation = validateSlaPayload(slaOutcome.value);
+    if (validation.ok) {
+      try {
+        state.sla = adaptSlaPayload(slaOutcome.value);
+        state.slaError = null;
+      } catch (error) {
+        state.sla = null;
+        state.slaError = errorText(error);
+      }
+    } else {
+      state.sla = null;
+      state.slaError = `O sla.json não segue o contrato: ${validation.errors.slice(0, 3).join('; ')}`;
+    }
+  } else {
+    const error = slaOutcome.reason as { status?: number } | undefined;
+    state.sla = null;
+    state.slaError = error?.status === 404
+      ? 'Nenhum sla.json publicado em ./monitor-data/. Rode build:sla após gerar o histórico.'
+      : errorText(slaOutcome.reason);
   }
 
   // Falha do dado publicado, usada só se nem o publicado nem o empacotado
@@ -2232,6 +2272,8 @@ async function autoRefreshMonitor(): Promise<void> {
     monitorState: state.monitorState,
     monitorError: state.monitorError,
     monitorIndex: state.monitorIndex,
+    sla: state.sla,
+    slaError: state.slaError,
   };
   await loadMonitorData({ auto: true });
   if (state.monitorState !== 'ready') {
@@ -2239,6 +2281,13 @@ async function autoRefreshMonitor(): Promise<void> {
     state.monitorState = previous.monitorState;
     state.monitorError = previous.monitorError;
     state.monitorIndex = previous.monitorIndex;
+    state.sla = previous.sla;
+    state.slaError = previous.slaError;
+    render();
+  } else if (state.sla === null && previous.sla) {
+    // O SLA publicado pode falhar enquanto latest.json segue valido.
+    state.sla = previous.sla;
+    state.slaError = previous.slaError;
     render();
   }
 }

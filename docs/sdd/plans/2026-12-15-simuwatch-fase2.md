@@ -122,16 +122,16 @@
 - Modify: `dashboard/src/main.ts`, `dashboard/index.html`
 
 **Interfaces:**
-- Consumes: JSON derivado do Task 5 (ex.: `out/sla.json`).
-- Produces: seção "SLA" no painel renderizando gráficos SVG/HTML por string (sem bibliotecas).
+- Consumes: JSON derivado do Task 5 (`./monitor-data/sla.json`, ex.: `out/sla.json`).
+- Produces: `validateSlaPayload(payload)`, `adaptSlaPayload(payload)` e tipos `SlaReport`/`SlaAvailabilityPoint`/`SlaResponseTimePoint` em `dashboard/src/sla.ts`; `renderAvailabilityChart(report, route)`, `renderResponseTimeChart(report, route)` e `renderSlaSection(report, options?)` em `dashboard/src/charts.ts`; nova view "SLA" no painel (`data-view="sla"` no `index.html`, estado `sla`/`slaError` carregado de `./monitor-data/sla.json` em `main.ts`) com gráficos SVG/HTML por string, sem bibliotecas (RF-5, RF-6, RF-7, RF-8, RN-2, RN-4).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/dashboard-sla.test.ts`: o adaptador de SLA valida o JSON e o renderer produz HTML/SVG para a seção "SLA".
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/dashboard-sla.test.ts`: o adaptador de SLA valida o JSON e o renderer produz HTML/SVG para a seção "SLA".
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar `dashboard/src/sla.ts` e `dashboard/src/charts.ts` e integrar em `dashboard/src/main.ts` e `dashboard/index.html`.
+- [x] **Step 3: Implementar `dashboard/src/sla.ts` e `dashboard/src/charts.ts` e integrar em `dashboard/src/main.ts` e `dashboard/index.html`.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
 ### Task 7: Validação de domínio (`monitoracao/lib/domain-proof.ts`)
 

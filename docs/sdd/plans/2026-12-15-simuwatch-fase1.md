@@ -10,6 +10,8 @@
 
 **Spec:** `docs/sdd/specs/2026-12-15-simuwatch-design.md`
 
+**Status:** implementado. Checkboxes marcados no alinhamento do plano com o código existente (os testes de `checkRoute` e do painel são E2E em Playwright; os cenários mock são validados pelos scripts `demo:scenarios`/`demo:gate`).
+
 ## Global Constraints
 
 - Node.js 20+, npm; TypeScript; Playwright + Chromium; JSON Schema (Ajv); GitHub Actions.
@@ -38,13 +40,13 @@
 - Consumes: N/A
 - Produces: `validateMonitorResult`, `validateMonitorIndex`, `assertValidMonitorResult`, `assertValidMonitorIndex` (em `monitoracao/lib/schema.ts`).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/schema.test.ts`: schemas ausentes ou inválidos são reprovados; schemas válidos passam.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/schema.test.ts`: schemas ausentes ou inválidos são reprovados; schemas válidos passam.
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha** — Run: `cd monitoracao && node --import tsx --test tests/unit/schema.test.ts`; Expected: FAIL (módulos de validação não existem).
+- [x] **Step 2: Rodar o teste e confirmar que falha** — Run: `cd monitoracao && node --import tsx --test tests/unit/schema.test.ts`; Expected: FAIL (módulos de validação não existem).
 
-- [ ] **Step 3: Implementar os schemas em `schemas/` e as funções de validação em `monitoracao/lib/schema.ts`.**
+- [x] **Step 3: Implementar os schemas em `schemas/` e as funções de validação em `monitoracao/lib/schema.ts`.**
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
 
 ### Task 2: Validação da allowlist
 
@@ -55,13 +57,13 @@
 - Consumes: N/A
 - Produces: `normalizeHost`, `validateRoutePath`, `validateAllowlist`, `loadAllowlist`, `validateLiveTarget`, `localHttpEnabled`, `assertRouteAllowed`.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/allowlist.test.ts`: host não normalizado, path malformado, duplicados e origem live inválida são reprovados; origem loopback aceita com `SIMUWATCH_MONITOR_LOCAL_HTTP=true`.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/allowlist.test.ts`: host não normalizado, path malformado, duplicados e origem live inválida são reprovados; origem loopback aceita com `SIMUWATCH_MONITOR_LOCAL_HTTP=true`.
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar `monitoracao/lib/allowlist.ts` com as funções listadas.**
+- [x] **Step 3: Implementar `monitoracao/lib/allowlist.ts` com as funções listadas.**
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
 
 ### Task 3: Runner e checks (coleta)
 
@@ -72,13 +74,13 @@
 - Consumes: `checkRoute` (de `monitoracao/lib/checks.ts`); `run-monitor.ts` orquestra: carrega a allowlist, navega por rota, chama `checkRoute`, constrói o resultado e grava o JSON.
 - Produces: `checkRoute(page, baseUrl, entry, options)`; orquestração em `run-monitor.ts`; exit code 1 se algum monitor não for `up`.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/checks.test.ts`: navegação, HTTP fora de 200-399, iframe/canvas ausentes, erro de console, ação sem resposta e screenshot esperado não capturado produzem entradas `down`/`degraded`.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/monitor.spec.ts` (Playwright E2E, pois `checkRoute` exige uma `Page` real): navegação, HTTP fora de 200-399, iframe/canvas ausentes, erro de console, ação sem resposta e screenshot esperado não capturado produzem entradas `down`/`degraded`.
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar o teste e confirmar que falha** — Run: `cd monitoracao && npx playwright test tests/monitor.spec.ts`; Expected: FAIL.
 
-- [ ] **Step 3: Implementar `monitoracao/lib/checks.ts` e `monitoracao/scripts/run-monitor.ts`.**
+- [x] **Step 3: Implementar `monitoracao/lib/checks.ts` e `monitoracao/scripts/run-monitor.ts`.**
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar o teste e confirmar que passa** — Run: `cd monitoracao && npx playwright test tests/monitor.spec.ts`; Expected: PASS.
 
 ### Task 4: Normalização e histórico
 
@@ -89,13 +91,13 @@
 - Consumes: `MonitorResult` validado (de `schemas/monitor-results.schema.json`).
 - Produces: `buildResult`, `historyPathFor`, `writeJson`, `readJson`, `loadHistoryEntries`, `applyRetention`, `rebuildHistory`; script `build:index` escreve `latest.json` e `index.json`.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/normalize.test.ts`: `buildResult` deriva resumo e status; `historyPathFor` produz `history/AAAA/MM/DD/<run-id>-<tentativa>.json`; `rebuildHistory` gera `latest.json` e `index.json`.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/normalize.test.ts`: `buildResult` deriva resumo e status; `historyPathFor` produz `history/AAAA/MM/DD/<run-id>-<tentativa>.json`; `rebuildHistory` gera `latest.json` e `index.json`.
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar `monitoracao/lib/normalize.ts` e `monitoracao/scripts/build-index.ts`.**
+- [x] **Step 3: Implementar `monitoracao/lib/normalize.ts` e `monitoracao/scripts/build-index.ts`.**
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
 
 ### Task 5: Painel estático
 
@@ -107,13 +109,13 @@
 - Consumes: JSONs do contrato (`monitor-result`, índice) já validados.
 - Produces: adaptador/validação dos payloads; renderização por string; cópia de assets no build.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/adapter.test.ts`: payloads inválidos são rejeitados; payloads válidos são adaptados; o painel renderiza a demonstração quando o payload é inválido.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/adapter.test.ts` (payloads inválidos são rejeitados; payloads válidos são adaptados) e em `monitoracao/tests/dashboard.spec.ts` (E2E: o painel mantém a demonstração e não renderiza payload quebrado).
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar `dashboard/src/monitor-adapter.ts`, `dashboard/src/main.ts`, `dashboard/index.html` e ajustar `dashboard/scripts/copy-assets.ts`.**
+- [x] **Step 3: Implementar `dashboard/src/monitor-adapter.ts`, `dashboard/src/main.ts`, `dashboard/index.html` e ajustar `dashboard/scripts/copy-assets.ts`.**
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar o teste e confirmar que passa** — Run: `cd monitoracao && npm run test:unit` e `npx playwright test tests/dashboard.spec.ts`; Expected: PASS.
 
 ### Task 6: Modo mock e cenários
 
@@ -124,10 +126,10 @@
 - Consumes: servidor mock local (`monitoracao/tests/mock-server.ts`).
 - Produces: `demo:scenarios` (gera relatórios e imagens de demonstração em `127.0.0.1`); `demo:gate` (reproduz cenários intencionalmente `degraded` e `down` e reprova com exit 1).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/demo.test.ts`: os cenários mock usam apenas `127.0.0.1` e o gate reprova os estados não saudáveis.
+- [x] **Step 1: Validar os cenários mock** pelos scripts `npm run demo:scenarios` e `npm run demo:gate`: os cenários usam apenas a allowlist mock em `127.0.0.1` e o gate reprova os estados não saudáveis (cenários intencionais `degraded`/`down`, exit code 1). Não há teste unitário dedicado; a verificação segue o checklist de `docs/runbooks.md`.
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar a reprovação esperada** — Run: `cd monitoracao && npm run demo:gate`; Expected: EXIT 1 para os cenários intencionais.
 
-- [ ] **Step 3: Implementar `monitoracao/scripts/demo-scenarios.ts` e `monitoracao/scripts/demo-gate.ts`.**
+- [x] **Step 3: Implementar `monitoracao/scripts/demo-scenarios.ts` e `monitoracao/scripts/demo-gate.ts`.**
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar o cenário feliz e confirmar que passa** — Run: `cd monitoracao && npm run demo:scenarios`; Expected: PASS (relatório e imagens gerados em `127.0.0.1`).

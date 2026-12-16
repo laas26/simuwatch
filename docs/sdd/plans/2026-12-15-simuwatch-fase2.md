@@ -38,13 +38,13 @@
 - Consumes: `MonitorResult` (de `monitoracao/lib/normalize.ts`).
 - Produces: `interface Alert { route: string; status: 'down' | 'degraded'; message: string; dedupKey: string }`; `collectAlerts(result: MonitorResult): Alert[]`; `dedupeAlerts(alerts: Alert[], seen: Set<string>): Alert[]`.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/alerts.test.ts`: monitórios com status `down`/`degraded` viram alertas; monitórios `up` não; `dedupeAlerts` descarta duplicatas pelo `dedupKey` e mantém alerta quando o status muda.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/alerts.test.ts`: monitórios com status `down`/`degraded` viram alertas; monitórios `up` não; `dedupeAlerts` descarta duplicatas pelo `dedupKey` e mantém alerta quando o status muda.
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha** — Run: `cd monitoracao && node --import tsx --test tests/unit/alerts.test.ts`; Expected: FAIL (módulo não existe).
+- [x] **Step 2: Rodar o teste e confirmar que falha** — Run: `cd monitoracao && node --import tsx --test tests/unit/alerts.test.ts`; Expected: FAIL (módulo não existe).
 
-- [ ] **Step 3: Implementar `collectAlerts` e `dedupeAlerts`**: `collectAlerts` filtra monitórios com status `down`/`degraded` e monta a mensagem (rota, status, horário, execução `run.id`/`attempt` e link da evidência); `dedupeAlerts` mantém o primeiro alerta por `dedupKey` e gera novo quando o status muda.
+- [x] **Step 3: Implementar `collectAlerts` e `dedupeAlerts`**: `collectAlerts` filtra monitórios com status `down`/`degraded` e monta a mensagem (rota, status, horário, execução `run.id`/`attempt` e link da evidência); `dedupeAlerts` mantém o primeiro alerta por `dedupKey` e gera novo quando o status muda.
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
 
 ### Task 2: Transporte de webhooks (`monitoracao/lib/webhooks.ts`)
 

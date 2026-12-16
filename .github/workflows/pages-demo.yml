@@ -102,3 +102,46 @@ jobs:
       - name: Publicar no GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  # Verificação de disponibilidade após o deploy (Tríade CIA — Disponibilidade):
+  # confirma que o site publicado responde e que o dado publicado é íntegro.
+  # Falha aqui deixa o run vermelho, sinalizando a equipe de que a aplicação
+  # não ficou utilizável depois da implantação.
+  smoke-pos-deploy:
+    name: Verificação de disponibilidade pós-deploy
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Site publicado responde
+        run: |
+          set -euo pipefail
+          url="https://laas26.github.io/simuwatch/"
+          for tentativa in 1 2 3 4 5; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$url" || true)
+            if [ "$code" = "200" ]; then
+              echo "Site no ar (HTTP 200) na tentativa $tentativa." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Tentativa $tentativa: HTTP ${code:-erro de conexao}; nova tentativa em 10 s."
+            sleep 10
+          done
+          echo "Site indisponível após 5 tentativas." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Dado publicado é íntegro
+        run: |
+          set -euo pipefail
+          url="https://laas26.github.io/simuwatch/monitor-data/latest.json"
+          code=$(curl -sS -o /tmp/latest.json -w '%{http_code}' --max-time 30 "$url" || true)
+          if [ "$code" = "404" ]; then
+            echo "::warning::latest.json ausente no Pages; o painel usa o fallback empacotado."
+            exit 0
+          fi
+          if [ "$code" != "200" ]; then
+            echo "latest.json respondeu HTTP ${code:-erro de conexao}." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          jq -e '.schemaVersion == "1.0.0" and (.overallStatus | type == "string")' /tmp/latest.json > /dev/null
+          echo "latest.json válido (contrato schemaVersion 1.0.0)." >> "$GITHUB_STEP_SUMMARY"

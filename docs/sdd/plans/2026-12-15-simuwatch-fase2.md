@@ -53,15 +53,16 @@
 
 **Interfaces:**
 - Consumes: `Alert` (Task 1).
-- Produces: `sendAlert(alert: Alert, config: AlertWebhookConfig[]): Promise<void>`; `interface AlertWebhookConfig { type: 'slack' | 'discord' | 'email'; url?: string; smtp?: { host: string; port: number; user: string; pass: string } }`.
+- Produces: `sendAlert(alert: Alert, config: AlertWebhookConfig[]): Promise<void>`; `interface AlertWebhookConfig { type: 'slack' | 'discord' | 'email'; url?: string; to?: string; from?: string; smtp?: { host: string; port: number; user: string; pass: string } }`.
+- Environment (RN-1): `SIMUWATCH_ALERT_SLACK_URL`, `SIMUWATCH_ALERT_DISCORD_URL`, `SIMUWATCH_ALERT_EMAIL_TO`, `SIMUWATCH_ALERT_EMAIL_FROM`, `SIMUWATCH_SMTP_HOST`, `SIMUWATCH_SMTP_PORT`, `SIMUWATCH_SMTP_USER`, `SIMUWATCH_SMTP_PASS`. Transporte sem configuração é ignorado; falha em um transporte não impede os demais (RN-3).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/webhooks.test.ts`: envio para Slack (incoming webhook), Discord (webhook) e e-mail (SMTP); segredos lidos de variáveis de ambiente, não do código.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/webhooks.test.ts`: envio para Slack (incoming webhook), Discord (webhook) e e-mail (SMTP); segredos lidos de variáveis de ambiente, não do código.
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar `sendAlert` com um transportador por `type`.**
+- [x] **Step 3: Implementar `sendAlert` com um transportador por `type`.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
 ### Task 3: Integração de alertas no runner (somente modo live)
 

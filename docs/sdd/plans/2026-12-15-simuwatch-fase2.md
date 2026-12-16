@@ -139,16 +139,16 @@
 - Create: `monitoracao/lib/domain-proof.ts`
 
 **Interfaces:**
-- Consumes: `fetch` (navegação HTTPS no domínio).
-- Produces: `verifyDomainProof(domain: string): Promise<boolean>` (TXT DNS ou arquivo servido no domínio).
+- Consumes: `node:dns/promises` (`resolveTxt`) e `fetch` (arquivo HTTPS no domínio, sem seguir redirecionamentos), ambos injetáveis via `DomainProofOptions` para teste.
+- Produces: `DOMAIN_PROOF_TXT_PREFIX` (`_simuwatch`), `DOMAIN_PROOF_PATH` (`/.well-known/simuwatch-proof.txt`), `normalizeDomain(domain)`, `domainProofToken(domain)` (`simuwatch-verify=<dominio>`) e `verifyDomainProof(domain: string, options?): Promise<boolean>` (TXT DNS ou arquivo servido no domínio; domínio inválido, erro de rede ou conteúdo divergente retornam `false`; RF-10, RF-11, RN-5).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/domain-proof.test.ts`: casos TXT presente, arquivo presente e ausente.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/domain-proof.test.ts`: casos TXT presente, arquivo presente e ausente.
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar `verifyDomainProof`.**
+- [x] **Step 3: Implementar `verifyDomainProof`.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
 ### Task 8: Assistente guiado de onboarding
 

@@ -104,16 +104,16 @@
 - Create: `monitoracao/scripts/build-sla.ts`
 
 **Interfaces:**
-- Consumes: `loadHistoryEntries`, `computeWeeklyAvailability` (Task 4).
-- Produces: script `build:sla` (registrado em `monitoracao/package.json`) que lê o histórico e escreve `out/sla.json`.
+- Consumes: `loadHistoryEntries`, `computeWeeklyAvailability` e `computeWeeklyResponseTime` (Task 4).
+- Produces: `buildSlaReport(results, options?)` e `buildSlaFromHistory(historyDir, options?)` exportados de `monitoracao/scripts/build-sla.ts`; script `build:sla` (registrado em `monitoracao/package.json`) que lê o histórico e escreve `out/sla.json` com `{ schemaVersion: '1.0.0', generatedAt, availability: WeeklyAvailability[], responseTime: WeeklyResponseTime[] }`.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/build-sla.test.ts`.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/build-sla.test.ts`.
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar o script.**
+- [x] **Step 3: Implementar o script.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
 ### Task 6: Painel de SLA no dashboard
 

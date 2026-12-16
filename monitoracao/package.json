@@ -19,6 +19,7 @@
     "validate:config": "tsx scripts/validate-config.ts --mode mock",
     "validate:result": "tsx scripts/validate-result.ts out/mock-result.json",
     "build:index": "tsx scripts/build-index.ts --history out/history --out out",
+    "build:sla": "tsx scripts/build-sla.ts --history out/history --out out",
     "simulators:serve": "tsx scripts/serve-simulators.ts",
     "dashboard:serve": "tsx tests/dashboard-server.ts --port 4174 --mode pages",
     "dashboard:serve:fixtures": "tsx tests/dashboard-server.ts --port 4176 --mode ready"

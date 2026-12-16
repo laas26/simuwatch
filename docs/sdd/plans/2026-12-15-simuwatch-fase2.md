@@ -87,16 +87,16 @@
 - Create: `monitoracao/lib/sla.ts`
 
 **Interfaces:**
-- Consumes: `loadHistoryEntries` (de `monitoracao/lib/normalize.ts`), tipos `MonitorResult`, `RunEntry`.
-- Produces: `interface WeeklyAvailability { week: string; availability: number }`; `computeWeeklyAvailability(results: MonitorResult[]): WeeklyAvailability[]`; `computeResponseTimeSeries(results: MonitorResult[]): Record<string, number[]>` (por rota, série por semana); `unknown` não conta como sucesso (RF-5, RF-6, RF-8, RN-4).
+- Consumes: `MonitorResult` (de `monitoracao/lib/types.ts`); o script da Task 5 carrega o histórico com `loadHistoryEntries`.
+- Produces: `interface WeeklyAvailability { route: string; week: string; availability: number }`; `interface WeeklyResponseTime { route: string; week: string; averageDurationMs: number }`; `isoWeekKey(iso: string): string`; `computeWeeklyAvailability(results: MonitorResult[]): WeeklyAvailability[]`; `computeWeeklyResponseTime(results: MonitorResult[]): WeeklyResponseTime[]`; `computeResponseTimeSeries(results: MonitorResult[]): Record<string, number[]>` (por rota, série por semana); `unknown` não conta como sucesso nem entra no denominador, e semanas sem dados são omitidas (RF-5, RF-6, RF-8, RN-4).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/sla.test.ts`: disponibilidade semanal por rota a partir de resultados `up`/`degraded`/`down`; `unknown` não conta como sucesso; série de tempo de resposta por rota.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/sla.test.ts`: disponibilidade semanal por rota a partir de resultados `up`/`degraded`/`down`; `unknown` não conta como sucesso; série de tempo de resposta por rota.
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar as funções de agregação.**
+- [x] **Step 3: Implementar as funções de agregação.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
 ### Task 5: Script de build do SLA (`monitoracao/scripts/build-sla.ts`)
 

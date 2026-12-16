@@ -5,7 +5,7 @@ import { chromium } from '@playwright/test';
 import type { Browser, BrowserContext } from '@playwright/test';
 import { collectAlerts, dedupeAlerts } from '../lib/alerts.js';
 import type { Alert } from '../lib/alerts.js';
-import { loadAllowlist, localHttpEnabled, validateAllowlist, validateLiveTarget } from '../lib/allowlist.js';
+import { loadAllowlist, localHttpEnabled, validateAllowlist, validateLiveTargetProof } from '../lib/allowlist.js';
 import { checkRoute } from '../lib/checks.js';
 import { buildResult, writeJson } from '../lib/normalize.js';
 import { syncDashboardReport } from '../lib/dashboard-assets.js';
@@ -204,7 +204,7 @@ async function main(): Promise<void> {
     }
     const baseUrl = process.env.SIMUWATCH_MONITOR_BASE_URL || '';
     const allowlist = loadAllowlist(path.join(monitorDir, 'config', 'allowlist.json'));
-    const validation = validateLiveTarget(baseUrl, allowlist, { allowLocalHttp: localHttpEnabled() });
+    const validation = await validateLiveTargetProof(baseUrl, allowlist, { allowLocalHttp: localHttpEnabled() });
     if (!validation.ok) throw new Error(`Configuracao live invalida: ${validation.errors.join(' ')}`);
     target = { kind: 'live', baseUrl: validation.baseUrl };
     entries = validation.routes;

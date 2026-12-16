@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { DOMAIN_PROOF_PATH, DOMAIN_PROOF_TXT_PREFIX, verifyDomainProof } from './domain-proof.js';
 import { asString, isRecord } from './guards.js';
 import type { Allowlist, AllowlistRoute, ValidationResult } from './types.js';
 
@@ -226,6 +227,76 @@ export function validateLiveTarget(
     host,
     baseUrl: url.origin + '/',
     routes,
+  };
+}
+
+export type DomainProofVerifier = (domain: string) => Promise<boolean>;
+
+export interface LiveTargetProofValidation extends LiveTargetValidation {
+  verifiedDomains: string[];
+}
+
+export interface LiveProofOptions extends LiveTargetOptions {
+  verifyProof?: DomainProofVerifier;
+}
+
+function isLoopbackHost(host: string): boolean {
+  return LOOPBACK_HOSTS.has(normalizeHost(host));
+}
+
+// Alvos efetivos da execucao live: a origem base e cada host de rota distinto.
+// Loopback fica de fora porque e a maquina local, não um dominio publico.
+function liveTargetDomains(validation: LiveTargetValidation): string[] {
+  const domains = new Set<string>();
+  if (validation.host && !isLoopbackHost(validation.host)) {
+    domains.add(normalizeHost(validation.host));
+  }
+  for (const route of validation.routes) {
+    if (isRecord(route) && typeof route.host === 'string') {
+      const host = normalizeHost(route.host);
+      if (host && !isLoopbackHost(host)) domains.add(host);
+    }
+  }
+  return [...domains].sort();
+}
+
+// Gate de prova de dominio (RF-10, RF-11, RN-5): a allowlist so libera uma
+// execucao live depois que cada dominio alvo comprova propriedade por DNS TXT
+// ou arquivo HTTPS publico. Sem prova aprovada, a configuracao live e recusada.
+export async function validateLiveTargetProof(
+  baseUrl: string,
+  allowlist: unknown,
+  { allowLocalHttp = false, verifyProof = verifyDomainProof }: LiveProofOptions = {},
+): Promise<LiveTargetProofValidation> {
+  const validation = validateLiveTarget(baseUrl, allowlist, { allowLocalHttp });
+  const verifiedDomains: string[] = [];
+  if (!validation.ok) {
+    return { ...validation, verifiedDomains };
+  }
+
+  const errors = [...validation.errors];
+  for (const domain of liveTargetDomains(validation)) {
+    let verified = false;
+    try {
+      verified = (await verifyProof(domain)) === true;
+    } catch {
+      verified = false;
+    }
+    if (!verified) {
+      errors.push(
+        `Prova de dominio ausente ou invalida para ${domain}. `
+        + `Publique o TXT ${DOMAIN_PROOF_TXT_PREFIX}.${domain} ou o arquivo https://${domain}${DOMAIN_PROOF_PATH}.`,
+      );
+      continue;
+    }
+    verifiedDomains.push(domain);
+  }
+
+  return {
+    ...validation,
+    ok: errors.length === 0,
+    errors,
+    verifiedDomains,
   };
 }
 

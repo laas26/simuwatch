@@ -174,13 +174,13 @@
 - Modify: `monitoracao/scripts/validate-config.ts`, `monitoracao/lib/allowlist.ts`
 
 **Interfaces:**
-- Consumes: `verifyDomainProof` (Task 7).
-- Produces: a validação live exige prova de domínio para cada alvo live (RF-11).
+- Consumes: `verifyDomainProof` (Task 7) como verificador padrão, injetável via `DomainProofVerifier`, e a validação estrutural `validateLiveTarget` (inalterada).
+- Produces: `validateLiveTargetProof(baseUrl, allowlist, { allowLocalHttp?, verifyProof? }): Promise<LiveTargetProofValidation>` em `monitoracao/lib/allowlist.ts`, que exige prova pública para a origem base e para cada host de rota distinto não-loopback (falha fechada em erro do verificador; `verifiedDomains` ordenados; loopback local dispensado por não ser domínio público); `runValidateConfig(argv, options?)` exportado de `monitoracao/scripts/validate-config.ts` (`--mode live` reprova sem prova e inclui `proof` no JSON de sucesso; `--mode mock` inalterado); `run-monitor.ts` aplica o mesmo gate antes de iniciar uma execução live (RF-10, RF-11, RN-5).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/live-domain-proof.test.ts`: `validate:config --mode live` reprova alvos sem prova aprovada.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/live-domain-proof.test.ts`: `validate:config --mode live` reprova alvos sem prova aprovada.
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar o gate no validador live.**
+- [x] **Step 3: Implementar o gate no validador live.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.

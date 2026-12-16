@@ -737,6 +737,39 @@ body.modal-open { overflow: hidden; }
 .config-command-note b { color: #46584e; }
 
 /* ============================================================
+   SimuWatch — assistente de onboarding (fase 2)
+   Fluxo guiado em 3 passos com prova pública de domínio.
+   ============================================================ */
+
+.button-onboarding { white-space: nowrap; }
+.onboarding-steps { margin: 0; padding: 14px 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; border-bottom: 1px solid #edf1ee; background: #fafcfb; }
+.onboarding-steps li { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e3ebe5; border-radius: 7px; color: #7f8c84; background: #fff; font-size: 10px; }
+.onboarding-steps li span { width: 21px; height: 21px; flex: 0 0 auto; display: inline-grid; place-items: center; border: 1px solid #dce8df; border-radius: 50%; color: #7f8c84; font: 8px var(--mono); }
+.onboarding-steps li strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.onboarding-steps li.is-active { border-color: #91c3a4; color: #1f5a43; background: #f2faf4; }
+.onboarding-steps li.is-active span { border-color: #91c3a4; color: #1f5a43; background: #fff; }
+.onboarding-steps li.is-done { color: #2f7451; }
+.onboarding-steps li.is-done span { border-color: #bcdcc9; color: #2f7451; background: #eff9f3; }
+.onboarding-errors { margin: 14px 22px 0; }
+.onboarding-form-actions { padding-bottom: 22px; }
+.onboarding-proof, .onboarding-result { padding: 18px 22px 22px; }
+.onboarding-proof h3 { margin: 7px 0 8px; color: #20332a; font-size: 16px; letter-spacing: -.03em; font-weight: 800; }
+.onboarding-note { margin: 0 0 14px; color: #7b8982; font-size: 10px; line-height: 1.6; }
+.onboarding-note code { color: #456555; font: 9px var(--mono); }
+.onboarding-proof-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.onboarding-proof-card { min-width: 0; padding: 13px 14px; border: 1px solid #e3ebe5; border-radius: 8px; background: #fafcfb; }
+.onboarding-proof-card > .eyebrow { margin-bottom: 4px; }
+.onboarding-proof-card > span { display: block; margin: 9px 0 5px; color: #7f8c84; font-size: 9px; font-weight: 700; }
+.onboarding-copy-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.onboarding-copy-row code { flex: 1 1 auto; min-width: 0; padding: 8px 10px; overflow-x: auto; border: 1px solid #e1e9e3; border-radius: 6px; color: #2f4b3e; background: #fff; font: 9px/1.5 var(--mono); white-space: nowrap; }
+.onboarding-copy-row button { flex: 0 0 auto; height: 31px; padding: 0 10px; border: 1px solid #dce8df; border-radius: 6px; color: #2f7451; background: #fff; cursor: pointer; font-size: 9px; font-weight: 750; }
+.onboarding-copy-row button:hover { border-color: #91c3a4; }
+.onboarding-copy-row button.is-copied { border-color: #bcdcc9; color: #2f7451; background: #eff9f3; }
+.onboarding-proof-actions { padding: 16px 0 0; }
+.onboarding-result .config-json { max-height: 300px; }
+.onboarding-result .config-flow { margin: 14px 0 0; }
+
+/* ============================================================
    SimuWatch — camada responsiva
    Mobile (360–600px), tablet (601–900px), desktop (901–1439px)
    e ultrawide (1440–2560px+). Fica no fim do arquivo para
@@ -924,6 +957,11 @@ body { overflow-x: hidden; overflow-x: clip; }
   .modal-actions-note { flex: 1 1 100%; }
   .config-json { max-height: 260px; font-size: 9px; }
   .config-command pre { font-size: 9px; }
+  .onboarding-steps { padding-right: 14px; padding-left: 14px; grid-template-columns: 1fr; }
+  .onboarding-errors { margin-right: 14px; margin-left: 14px; }
+  .onboarding-proof, .onboarding-result { padding-right: 14px; padding-left: 14px; }
+  .onboarding-proof-grid { grid-template-columns: 1fr; }
+  .onboarding-result .config-flow { margin-right: 0; margin-left: 0; }
 }
 
 @media (max-width: 400px) {

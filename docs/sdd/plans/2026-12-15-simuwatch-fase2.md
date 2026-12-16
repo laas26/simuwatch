@@ -157,16 +157,16 @@
 - Modify: `dashboard/index.html`
 
 **Interfaces:**
-- Consumes: `verifyDomainProof` (Task 7), helpers existentes de allowlist em `dashboard/src/main.ts` (`buildAllowlistConfig`).
-- Produces: modal/fluxo guiado em 3 passos: URL do domínio → prova de domínio → allowlist gerada; sem prova, nenhuma configuração live é gerada (RF-9, RF-10, RF-11, RF-12).
+- Consumes: contrato de allowlist extraído de `dashboard/src/main.ts` para `dashboard/src/onboarding.ts` (`parseConfigUrl`, `configRouteId`, `buildAllowlistConfig`, `CONFIG_KEY_RE`, `CONFIG_CRITICALITIES`, tipos `ConfigDraft`, `ConfigTarget`, `ConfigUrlResult`) e canais públicos de prova (DNS TXT via DoH e arquivo `https://<domínio>/.well-known/simuwatch-proof.txt`), sem credenciais.
+- Produces: `ONBOARDING_PROOF_TXT_PREFIX` (`_simuwatch`), `ONBOARDING_PROOF_PATH`, `normalizeOnboardingDomain`, `onboardingProofToken`, `proofInstructions(domain)`, `verifyDomainProofPublic(domain, options?)` e `createOnboardingFlow(options?)` com estado `domain` → `proof` → `allowlist` (`submitInput`, `verifyProof`, `generateAllowlist`, `backToDomain`, `reset`); modal `#onboarding-modal` em `dashboard/index.html` (botão "Assistente de onboarding", passo 1 dados/URL, passo 2 instruções TXT/arquivo + verificação, passo 3 JSON com download/cópia) integrado em `dashboard/src/main.ts` e `dashboard/src/styles.css`. Sem prova aprovada, nenhuma allowlist é gerada (RF-9, RF-10, RF-11, RF-12, RN-5).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/onboarding.test.ts`: fluxo exige a prova antes de gerar a configuração; sem prova, nenhuma allowlist é gerada.
+- [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/onboarding.test.ts`: fluxo exige a prova antes de gerar a configuração; sem prova, nenhuma allowlist é gerada.
 
-- [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
+- [x] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
-- [ ] **Step 3: Implementar `dashboard/src/onboarding.ts` e o fluxo em `dashboard/index.html`.**
+- [x] **Step 3: Implementar `dashboard/src/onboarding.ts` e o fluxo em `dashboard/index.html`.**
 
-- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+- [x] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
 ### Task 9: Gate de prova no modo live
 

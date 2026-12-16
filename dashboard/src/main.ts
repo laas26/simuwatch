@@ -22,6 +22,15 @@ import { RUNBOOKS } from './runbooks.js';
 import { adaptSlaPayload, validateSlaPayload } from './sla.js';
 import type { SlaReport } from './sla.js';
 import { renderSlaSection } from './charts.js';
+import {
+  buildAllowlistConfig,
+  CONFIG_CRITICALITIES,
+  CONFIG_KEY_RE,
+  configRouteId,
+  createOnboardingFlow,
+  parseConfigUrl,
+} from './onboarding.js';
+import type { ConfigDraft, ConfigTarget, ConfigUrlResult } from './onboarding.js';
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -420,13 +429,14 @@ function actionButtons(): string {
     : '';
   // Gerador de allowlist: ação secundária que abre o modal estático do
   // index.html; fica no fim da linha para não deslocar os demais botões.
+  const onboarding = '<button class="button button-secondary button-onboarding" type="button" data-action="open-onboarding">Assistente de onboarding</button>';
   const configGenerator = '<button class="button button-secondary button-config" type="button" data-action="open-config">Gerar configuração</button>';
   return `<div class="heading-actions">
     <div class="import-action">
       <button class="button button-primary" type="button" data-action="open-import" aria-describedby="import-formats"><span class="button-icon" aria-hidden="true">＋</span>Importar arquivo</button>
       <span class="import-hint" id="import-formats">Relatório Playwright ou resultado do monitor (.json)</span>
     </div>
-    ${demoToggle}${liveToggle}${reload}${exportPdf}${configGenerator}
+    ${demoToggle}${liveToggle}${reload}${exportPdf}${onboarding}${configGenerator}
   </div>`;
 }
 
@@ -1464,97 +1474,9 @@ const configCopy = requireElement<HTMLButtonElement>('#config-copy');
 const configCommandBash = requireElement<HTMLElement>('#config-command-bash');
 const configCommandPowerShell = requireElement<HTMLElement>('#config-command-powershell');
 
-// Mesmos padrões de monitoracao/lib/allowlist.ts: o JSON gerado aqui tem que
-// passar na validação de configuração sem ajustes manuais.
-const CONFIG_HOST_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
-const CONFIG_ROUTE_RE = /^\/(?:[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)$/;
-const CONFIG_KEY_RE = /^(?:Arrow(?:Up|Down|Left|Right)|Space|Escape|[A-Za-z0-9]{1,20})$/;
-const CONFIG_CRITICALITIES = ['alta', 'media', 'baixa'];
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost']);
+// Os contrato e validações da allowlist vêm de onboarding.ts (mesmas regras de
+// monitoracao/lib/allowlist.ts), compartilhados com o assistente guiado.
 const COMMAND_PLACEHOLDER = '# preencha a URL para ver o comando com a origem';
-
-interface ConfigTarget {
-  host: string;
-  path: string;
-  origin: string;
-  local: boolean;
-}
-
-type ConfigUrlResult = { ok: true; target: ConfigTarget } | { ok: false; error: string };
-
-// Extrai host, rota e origem a partir da URL digitada. Só HTTPS é aceito em
-// alvos remotos; http:// fica restrito ao loopback, que é o caso em que o
-// monitor roda contra os simuladores servidos na própria máquina.
-function parseConfigUrl(raw: string): ConfigUrlResult {
-  const value = raw.trim();
-  if (!value) {
-    return { ok: false, error: 'Informe a URL completa do simulador (ex.: https://meu-site.com/simulador/).' };
-  }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return { ok: false, error: 'URL inválida. Use o formato https://meu-site.com com o caminho do simulador.' };
-  }
-  if (url.username || url.password) return { ok: false, error: 'A URL não pode conter usuário ou senha.' };
-
-  const host = url.hostname.toLowerCase();
-  const local = LOOPBACK_HOSTS.has(host);
-  if (url.protocol === 'http:') {
-    if (!local) {
-      return { ok: false, error: 'Use HTTPS. http:// só é aceito em 127.0.0.1 ou localhost, com SIMUWATCH_MONITOR_LOCAL_HTTP=true.' };
-    }
-  } else if (url.protocol !== 'https:') {
-    return { ok: false, error: 'A URL precisa começar com https:// (ou http:// em 127.0.0.1 / localhost para testes locais).' };
-  }
-  if (url.port && url.port !== '443' && !local) {
-    return { ok: false, error: 'Alvos remotos não podem usar porta diferente de 443; remova a porta da URL.' };
-  }
-  if (!host) return { ok: false, error: 'A URL precisa informar o host (ex.: meu-site.com).' };
-  if (host === '[::1]') return { ok: false, error: 'Para testes locais use 127.0.0.1 ou localhost.' };
-  if (!CONFIG_HOST_RE.test(host)) return { ok: false, error: `Host não aceito pelo contrato da allowlist: ${host}` };
-
-  const path = url.pathname;
-  if (!path.startsWith('/')) return { ok: false, error: 'A rota precisa começar com "/".' };
-  if (path.includes('?') || path.includes('#') || path.includes('\\') || path.includes('//')) {
-    return { ok: false, error: 'A rota não pode conter query, fragmento, barra invertida ou "//".' };
-  }
-  if (!CONFIG_ROUTE_RE.test(path)) return { ok: false, error: 'A rota contém caracteres não permitidos pelo contrato.' };
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(path);
-  } catch {
-    return { ok: false, error: 'A rota tem escape percentual inválido (ex.: %zz).' };
-  }
-  if (decoded.split('/').some((segment) => segment === '.' || segment === '..')) {
-    return { ok: false, error: 'A rota não pode conter segmentos de travessia ("." ou "..").' };
-  }
-
-  return { ok: true, target: { host, path, origin: `${url.origin}/`, local } };
-}
-
-// O id da rota segue ^[a-z0-9-]+$: acentos saem, o resto vira hífen.
-function configRouteId(name: string): string {
-  const slug = name
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 100)
-    .replace(/-+$/g, '');
-  return slug || 'simulador';
-}
-
-interface ConfigDraft {
-  name: string;
-  target: ConfigTarget;
-  criticality: string;
-  requireCanvas: boolean;
-  requireIframe: boolean;
-  startButtonText: string;
-  key: string;
-}
 
 interface ConfigDraftResult {
   draft: ConfigDraft | null;
@@ -1595,31 +1517,6 @@ function readConfigDraft(): ConfigDraftResult {
     : null;
 
   return { draft, errors, parsed };
-}
-
-// Estrutura idêntica à allowlist real: schemaVersion, hosts, routes e notes,
-// com todos os campos opcionais só presentes quando preenchidos.
-function buildAllowlistConfig(draft: ConfigDraft): Record<string, unknown> {
-  const route: Record<string, unknown> = {
-    id: configRouteId(draft.name),
-    name: draft.name,
-    path: draft.target.path,
-    readyDelayMs: 800,
-    requireCanvas: draft.requireCanvas,
-    requireIframe: draft.requireIframe,
-    criticality: draft.criticality,
-  };
-  if (draft.startButtonText) route.startButtonText = draft.startButtonText;
-  const actions: Record<string, unknown>[] = [];
-  if (draft.key) actions.push({ type: 'key', value: draft.key });
-  if (actions.length) route.actions = actions;
-
-  return {
-    schemaVersion: 1,
-    hosts: [draft.target.host],
-    routes: [route],
-    notes: `Configuracao gerada no painel SimuWatch para ${draft.target.origin}. Substitua monitoracao/config/allowlist.json e revise os alvos autorizados antes de habilitar o modo live (SIMUWATCH_MONITOR_LIVE_ENABLED=true).`,
-  };
 }
 
 function renderMonitorCommands(target: ConfigTarget | null): void {
@@ -1759,6 +1656,137 @@ function downloadAllowlist(json: string): void {
 }
 
 /* ------------------------------------------------------------
+   Assistente guiado de onboarding (fase 2)
+
+   Fluxo em 3 passos: URL do domínio → prova pública de
+   propriedade (DNS TXT ou arquivo HTTPS) → allowlist gerada.
+   O createOnboardingFlow só libera a allowlist depois que a
+   prova do domínio informado é confirmada (RF-9..RF-12).
+   ------------------------------------------------------------ */
+
+const onboardingModal = requireElement<HTMLElement>('#onboarding-modal');
+const onboardingDialog = requireElement<HTMLElement>('#onboarding-dialog');
+const onboardingForm = requireElement<HTMLFormElement>('#onboarding-form');
+const onboardingName = requireElement<HTMLInputElement>('#ob-name');
+const onboardingUrl = requireElement<HTMLInputElement>('#ob-url');
+const onboardingCriticality = requireElement<HTMLSelectElement>('#ob-criticality');
+const onboardingKey = requireElement<HTMLSelectElement>('#ob-key');
+const onboardingButtonText = requireElement<HTMLInputElement>('#ob-button-text');
+const onboardingCanvas = requireElement<HTMLInputElement>('#ob-canvas');
+const onboardingIframe = requireElement<HTMLInputElement>('#ob-iframe');
+const onboardingErrors = requireElement<HTMLElement>('#onboarding-errors');
+const onboardingProofSection = requireElement<HTMLElement>('#onboarding-proof');
+const onboardingProofDomain = requireElement<HTMLElement>('#ob-proof-domain');
+const onboardingTxtName = requireElement<HTMLElement>('#ob-proof-txt-name');
+const onboardingTxtValue = requireElement<HTMLElement>('#ob-proof-txt-value');
+const onboardingFileUrl = requireElement<HTMLElement>('#ob-proof-file-url');
+const onboardingFileContent = requireElement<HTMLElement>('#ob-proof-file-content');
+const onboardingVerify = requireElement<HTMLButtonElement>('#onboarding-verify');
+const onboardingProofStatus = requireElement<HTMLElement>('#onboarding-proof-status');
+const onboardingResult = requireElement<HTMLElement>('#onboarding-allowlist');
+const onboardingJson = requireElement<HTMLElement>('#onboarding-json');
+const onboardingDownload = requireElement<HTMLButtonElement>('#onboarding-download');
+const onboardingCopy = requireElement<HTMLButtonElement>('#onboarding-copy');
+const onboardingApprovedDomain = requireElement<HTMLElement>('#onboarding-approved-domain');
+const onboardingStepItems = [...onboardingModal.querySelectorAll<HTMLElement>('[data-onboarding-step]')];
+const onboardingFlow = createOnboardingFlow();
+let onboardingTrigger: HTMLElement | null = null;
+
+const ONBOARDING_STEP_ORDER = ['domain', 'proof', 'allowlist'] as const;
+
+function renderOnboarding(state = onboardingFlow.getState()): void {
+  const stepIndex = ONBOARDING_STEP_ORDER.indexOf(state.step);
+  onboardingStepItems.forEach((item, index) => {
+    const step = item.dataset.onboardingStep;
+    item.classList.toggle('is-active', step === state.step);
+    item.classList.toggle('is-done', index < stepIndex);
+    if (step === state.step) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+
+  if (state.instructions) {
+    onboardingProofDomain.textContent = state.instructions.domain;
+    onboardingTxtName.textContent = state.instructions.txtName;
+    onboardingTxtValue.textContent = state.instructions.txtValue;
+    onboardingFileUrl.textContent = state.instructions.fileUrl;
+    onboardingFileContent.textContent = state.instructions.fileContent;
+  }
+
+  onboardingErrors.hidden = state.errors.length === 0;
+  onboardingErrors.innerHTML = state.errors.length
+    ? `<strong>Revise os passos antes de continuar</strong><ul>${state.errors.map((error) => `<li>${escapeHtml(error)}</li>`).join('')}</ul>`
+    : '';
+
+  const inDomain = state.step === 'domain';
+  const inProof = state.step === 'proof';
+  const inAllowlist = state.step === 'allowlist' && Boolean(state.allowlist);
+  onboardingForm.hidden = !inDomain;
+  onboardingProofSection.hidden = !inProof;
+  onboardingResult.hidden = !inAllowlist;
+
+  if (inProof) {
+    onboardingProofStatus.textContent = state.errors.length
+      ? 'Prova não confirmada. Publique a prova e tente novamente.'
+      : 'Aguardando verificação pública.';
+    onboardingVerify.disabled = false;
+  }
+
+  if (inAllowlist && state.allowlist) {
+    onboardingJson.textContent = JSON.stringify(state.allowlist, null, 2);
+    onboardingDownload.disabled = false;
+    onboardingCopy.disabled = false;
+    onboardingApprovedDomain.textContent = state.domain ?? '';
+  } else {
+    onboardingJson.textContent = '';
+    onboardingDownload.disabled = true;
+    onboardingCopy.disabled = true;
+    onboardingApprovedDomain.textContent = '';
+  }
+}
+
+function openOnboardingModal(trigger: HTMLElement | null): void {
+  onboardingTrigger = trigger;
+  onboardingModal.hidden = false;
+  document.body.classList.add('modal-open');
+  renderOnboarding();
+  onboardingDialog.focus();
+}
+
+function closeOnboardingModal(): void {
+  if (onboardingModal.hidden) return;
+  onboardingModal.hidden = true;
+  if (configModal.hidden) document.body.classList.remove('modal-open');
+  onboardingTrigger?.focus();
+  onboardingTrigger = null;
+}
+
+async function verifyOnboardingProof(): Promise<void> {
+  const current = onboardingFlow.getState();
+  if (current.step !== 'proof') return;
+  onboardingVerify.disabled = true;
+  onboardingProofStatus.textContent = 'Consultando DNS TXT e arquivo HTTPS do domínio...';
+  try {
+    const state = await onboardingFlow.verifyProof();
+    renderOnboarding(state);
+    if (state.step === 'allowlist') {
+      notify('Prova de domínio aprovada. Allowlist gerada para revisão.');
+      onboardingDialog.focus();
+    } else {
+      onboardingVerify.focus();
+    }
+  } finally {
+    onboardingVerify.disabled = false;
+  }
+}
+
+function restartOnboarding(): void {
+  onboardingFlow.reset();
+  onboardingForm.reset();
+  renderOnboarding();
+  onboardingName.focus();
+}
+
+/* ------------------------------------------------------------
    Exportação de PDF (1.1.0)
 
    O painel é estático: o "Exportar PDF" abre a vista de impressão
@@ -1863,6 +1891,43 @@ document.body.addEventListener('click', async (event) => {
 
   if (action === 'open-import') {
     fileInput.click();
+  } else if (action === 'open-onboarding') {
+    openOnboardingModal(actionTarget);
+  } else if (action === 'close-onboarding') {
+    closeOnboardingModal();
+  } else if (action === 'onboarding-verify') {
+    await verifyOnboardingProof();
+  } else if (action === 'onboarding-back') {
+    const state = onboardingFlow.backToDomain();
+    renderOnboarding(state);
+    onboardingName.focus();
+  } else if (action === 'onboarding-copy-field') {
+    const instructions = onboardingFlow.getState().instructions;
+    const field = actionTarget.dataset.field as keyof typeof instructions | undefined;
+    const value = instructions && field && field in instructions ? String(instructions[field]) : '';
+    if (value && await copyTextToClipboard(value)) {
+      flashCopied(actionTarget as HTMLButtonElement);
+    } else {
+      notify('Não foi possível copiar. Selecione o valor exibido.', 'error');
+    }
+  } else if (action === 'onboarding-download') {
+    const json = onboardingJson.textContent ?? '';
+    if (onboardingDownload.disabled || !json) {
+      notify('Conclua a prova de domínio para gerar o allowlist.json.', 'error');
+    } else {
+      downloadAllowlist(json);
+    }
+  } else if (action === 'onboarding-copy') {
+    const json = onboardingJson.textContent ?? '';
+    if (onboardingCopy.disabled || !json) {
+      notify('Conclua a prova de domínio para gerar o allowlist.json.', 'error');
+    } else if (await copyTextToClipboard(json)) {
+      flashCopied(onboardingCopy);
+    } else {
+      notify('Não foi possível copiar. Selecione o JSON exibido na tela.', 'error');
+    }
+  } else if (action === 'onboarding-restart') {
+    restartOnboarding();
   } else if (action === 'open-config') {
     openConfigModal(actionTarget);
   } else if (action === 'close-config') {
@@ -1969,10 +2034,36 @@ configModal.addEventListener('click', (event) => {
   if (event.target === configModal) closeConfigModal();
 });
 
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || configModal.hidden || state.tourStep !== null) return;
+onboardingForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  closeConfigModal();
+  const state = onboardingFlow.submitInput({
+    name: onboardingName.value,
+    url: onboardingUrl.value,
+    criticality: onboardingCriticality.value,
+    requireCanvas: onboardingCanvas.checked,
+    requireIframe: onboardingIframe.checked,
+    startButtonText: onboardingButtonText.value,
+    key: onboardingKey.value,
+  });
+  renderOnboarding(state);
+  if (state.step === 'proof') onboardingVerify.focus();
+});
+
+onboardingModal.addEventListener('click', (event) => {
+  if (event.target === onboardingModal) closeOnboardingModal();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || state.tourStep !== null) return;
+  if (!onboardingModal.hidden) {
+    event.preventDefault();
+    closeOnboardingModal();
+    return;
+  }
+  if (!configModal.hidden) {
+    event.preventDefault();
+    closeConfigModal();
+  }
 });
 
 configDialog.addEventListener('keydown', (event) => {
@@ -1985,6 +2076,24 @@ configDialog.addEventListener('keydown', (event) => {
   const last = focusable[focusable.length - 1];
   const active = document.activeElement;
   if (event.shiftKey && (active === first || active === configDialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
+onboardingDialog.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  const focusable = [...onboardingDialog.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  )].filter((element) => element.getClientRects().length > 0);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === onboardingDialog)) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && active === last) {

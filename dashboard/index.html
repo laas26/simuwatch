@@ -176,6 +176,138 @@
       </div>
     </div>
 
+    <!-- Assistente de onboarding (fase 2): fluxo guiado em 3 passos.
+         Também fica fora de #app para que a re-renderização do painel
+         não apague o rascunho do usuário. -->
+    <div class="modal-backdrop" id="onboarding-modal" hidden>
+      <div class="modal-dialog" id="onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="onboarding-modal-title" aria-describedby="onboarding-modal-hint" tabindex="-1">
+        <header class="modal-header">
+          <div>
+            <p class="eyebrow">ONBOARDING</p>
+            <h2 id="onboarding-modal-title">Assistente de onboarding</h2>
+            <p class="modal-subtitle" id="onboarding-modal-hint">Configure um novo alvo em 3 passos: informe a URL HTTPS, prove a propriedade do domínio por DNS TXT ou arquivo público e só então gere a allowlist.</p>
+          </div>
+          <button class="icon-button" type="button" data-action="close-onboarding" aria-label="Fechar assistente de onboarding">×</button>
+        </header>
+
+        <ol class="onboarding-steps" aria-label="Etapas do onboarding">
+          <li data-onboarding-step="domain"><span>01</span><strong>URL do domínio</strong></li>
+          <li data-onboarding-step="proof"><span>02</span><strong>Prova de domínio</strong></li>
+          <li data-onboarding-step="allowlist"><span>03</span><strong>Allowlist gerada</strong></li>
+        </ol>
+
+        <p class="config-errors onboarding-errors" id="onboarding-errors" role="alert" hidden></p>
+
+        <form class="modal-form" id="onboarding-form" novalidate>
+          <div class="config-grid">
+            <label class="config-field config-field-wide">
+              <span>Nome da aplicação / simulador</span>
+              <input id="ob-name" type="text" placeholder="Meu Simulador 2D" autocomplete="off" maxlength="300" />
+              <small>Vira o <code>name</code> da rota e o <code>id</code> em minúsculas com hífens.</small>
+            </label>
+
+            <label class="config-field config-field-wide">
+              <span>URL completa do domínio (HTTPS)</span>
+              <input id="ob-url" type="url" inputmode="url" placeholder="https://meu-site.com/simulador/" autocomplete="off" spellcheck="false" />
+              <small>O domínio é extraído daqui e precisa ser o mesmo da prova pública de propriedade.</small>
+            </label>
+
+            <label class="config-field">
+              <span>Criticidade</span>
+              <select id="ob-criticality">
+                <option value="alta">Alta</option>
+                <option value="media" selected>Média</option>
+                <option value="baixa">Baixa</option>
+              </select>
+              <small>O valor gravado é <code>alta</code>, <code>media</code> ou <code>baixa</code>.</small>
+            </label>
+
+            <label class="config-field">
+              <span>Tecla para simular</span>
+              <select id="ob-key">
+                <option value="" selected>Nenhuma</option>
+                <option value="ArrowUp">ArrowUp</option>
+                <option value="ArrowDown">ArrowDown</option>
+                <option value="ArrowLeft">ArrowLeft</option>
+                <option value="ArrowRight">ArrowRight</option>
+                <option value="Space">Space</option>
+                <option value="Escape">Escape</option>
+                <option value="Enter">Enter</option>
+              </select>
+              <small>Selecionar uma tecla gera um comando <code>key</code> em <code>actions</code>.</small>
+            </label>
+
+            <label class="config-field config-field-wide">
+              <span>Texto do botão para clicar (opcional)</span>
+              <input id="ob-button-text" type="text" placeholder="Iniciar" autocomplete="off" maxlength="100" />
+              <small>Deixe vazio para omitir <code>startButtonText</code>.</small>
+            </label>
+          </div>
+
+          <fieldset class="config-checks">
+            <legend>Verificações</legend>
+            <label class="config-check"><input id="ob-canvas" type="checkbox" checked /><span>Exigir elemento <code>&lt;canvas&gt;</code> visível <code>(requireCanvas)</code></span></label>
+            <label class="config-check"><input id="ob-iframe" type="checkbox" /><span>Exigir <code>&lt;iframe&gt;</code> visível <code>(requireIframe)</code></span></label>
+          </fieldset>
+
+          <div class="modal-actions onboarding-form-actions">
+            <button class="button button-primary" type="submit" id="onboarding-continue">Continuar para prova de domínio</button>
+            <span class="modal-actions-note">Nada sai da página além da consulta pública de verificação (DNS TXT ou arquivo do próprio domínio); nenhuma credencial é usada.</span>
+          </div>
+        </form>
+
+        <section class="onboarding-proof" id="onboarding-proof" aria-label="Prova de domínio" hidden>
+          <p class="eyebrow">PASSO 02 / 03</p>
+          <h3>Publique a prova pública de propriedade do domínio</h3>
+          <p class="onboarding-note">Escolha uma das opções abaixo para <code id="ob-proof-domain"></code>. A allowlist só é liberada quando o registro TXT ou o arquivo HTTPS for encontrado com o token exato.</p>
+
+          <div class="onboarding-proof-grid">
+            <article class="onboarding-proof-card">
+              <p class="eyebrow">OPÇÃO 1 · DNS TXT</p>
+              <span>Nome do registro</span>
+              <div class="onboarding-copy-row"><code id="ob-proof-txt-name"></code><button type="button" data-action="onboarding-copy-field" data-field="txtName">Copiar</button></div>
+              <span>Valor do registro</span>
+              <div class="onboarding-copy-row"><code id="ob-proof-txt-value"></code><button type="button" data-action="onboarding-copy-field" data-field="txtValue">Copiar</button></div>
+            </article>
+
+            <article class="onboarding-proof-card">
+              <p class="eyebrow">OPÇÃO 2 · ARQUIVO HTTPS</p>
+              <span>URL do arquivo</span>
+              <div class="onboarding-copy-row"><code id="ob-proof-file-url"></code><button type="button" data-action="onboarding-copy-field" data-field="fileUrl">Copiar</button></div>
+              <span>Conteúdo do arquivo</span>
+              <div class="onboarding-copy-row"><code id="ob-proof-file-content"></code><button type="button" data-action="onboarding-copy-field" data-field="fileContent">Copiar</button></div>
+            </article>
+          </div>
+
+          <div class="modal-actions onboarding-proof-actions">
+            <button class="button button-primary" type="button" id="onboarding-verify" data-action="onboarding-verify">Verificar prova de domínio</button>
+            <button class="button button-secondary" type="button" data-action="onboarding-back">Voltar à URL</button>
+            <span class="modal-actions-note" id="onboarding-proof-status" role="status">Aguardando verificação pública.</span>
+          </div>
+        </section>
+
+        <section class="onboarding-result" id="onboarding-allowlist" aria-label="Allowlist gerada" hidden>
+          <div class="config-output-head">
+            <p class="eyebrow">PASSO 03 / 03 · PRÉ-VISUALIZAÇÃO</p>
+            <span class="panel-stamp config-stamp config-stamp-ok" id="onboarding-status" role="status">PROVA APROVADA</span>
+          </div>
+          <pre class="config-json" id="onboarding-json" tabindex="0"></pre>
+
+          <div class="modal-actions">
+            <button class="button button-primary" type="button" id="onboarding-download" data-action="onboarding-download">Baixar allowlist.json</button>
+            <button class="button button-secondary" type="button" id="onboarding-copy" data-action="onboarding-copy">Copiar JSON</button>
+            <button class="button button-secondary" type="button" data-action="onboarding-restart">Novo alvo</button>
+            <span class="modal-actions-note">Prova aprovada para <code id="onboarding-approved-domain"></code>; revise os alvos antes de habilitar o modo live.</span>
+          </div>
+
+          <aside class="config-flow" aria-label="Fluxo de uso do allowlist.json">
+            <p class="config-flow-title"><span aria-hidden="true">i</span> Próximos passos</p>
+            <p class="config-flow-text">Salve o arquivo em <code>monitoracao/config/allowlist.json</code>, rode <code>npx tsx scripts/validate-config.ts --mode live</code> e depois o monitoramento live. A prova pública também é conferida pelo validador antes de qualquer execução.</p>
+          </aside>
+        </section>
+      </div>
+    </div>
+
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

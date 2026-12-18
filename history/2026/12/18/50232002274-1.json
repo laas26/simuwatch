@@ -1,0 +1,248 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-18T05:25:35.708Z",
+  "source": "automatic",
+  "target": {
+    "kind": "live",
+    "baseUrl": "https://laas26.github.io/"
+  },
+  "run": {
+    "id": "50232002274",
+    "attempt": 1,
+    "trigger": "schedule",
+    "repository": "laas26/simuwatch",
+    "commit": "cc055da798d17ba8281a2abff2f566f08d086fa8",
+    "branch": "develop",
+    "workflow": "SimuWatch — monitoramento sintético",
+    "startedAt": "2026-12-18T05:25:29.522Z",
+    "finishedAt": "2026-12-18T05:25:35.708Z",
+    "durationMs": 6186,
+    "url": "https://github.com/laas26/simuwatch/actions/runs/50232002274"
+  },
+  "overallStatus": "up",
+  "summary": {
+    "total": 2,
+    "tested": 2,
+    "up": 2,
+    "degraded": 0,
+    "down": 0,
+    "unknown": 0,
+    "checks": {
+      "pass": 14,
+      "fail": 0,
+      "unknown": 4
+    }
+  },
+  "monitors": [
+    {
+      "id": "arena-sumo",
+      "name": "Arena de Robôs — Simulação 2D",
+      "route": "/simuwatch/simuladores/arena-sumo/",
+      "criticality": "alta",
+      "url": "https://laas26.github.io/simuwatch/simuladores/arena-sumo/",
+      "status": "up",
+      "tested": true,
+      "coverage": "Interação visual",
+      "httpStatus": 200,
+      "durationMs": 2680,
+      "startedAt": "2026-12-18T05:25:30.621Z",
+      "finishedAt": "2026-12-18T05:25:33.301Z",
+      "error": null,
+      "iframe": {
+        "present": false,
+        "visible": false,
+        "src": null,
+        "title": null
+      },
+      "canvas": {
+        "present": true,
+        "visible": true,
+        "inspectable": true,
+        "plausible": true,
+        "source": "page",
+        "width": 960,
+        "height": 540,
+        "x": 160,
+        "y": 71
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "unknown",
+          "detail": "Iframe nao exigido para esta rota; verificacao nao aplicavel.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque o iframe nao existe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "pass",
+          "detail": "Canvas localizado em page.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "pass",
+          "detail": "Canvas visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "pass",
+          "detail": "960x540 CSS px (minimo esperado: 200x120).",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "pass",
+          "detail": "Nenhum erro JavaScript observado.",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        },
+        {
+          "id": "interaction-response",
+          "label": "Resposta visual a interação",
+          "status": "pass",
+          "detail": "Os pixels do canvas mudaram após os comandos permitidos.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "monitoracao/out/evidences/arena-sumo-2026-12-18T05-25-33-252Z.png"
+      },
+      "interaction": {
+        "executed": true,
+        "responded": true,
+        "actionsCount": 3
+      }
+    },
+    {
+      "id": "robo-labirinto",
+      "name": "Navegação em Labirinto — Simulação 2D",
+      "route": "/simuwatch/simuladores/robo-labirinto/",
+      "criticality": "media",
+      "url": "https://laas26.github.io/simuwatch/simuladores/robo-labirinto/",
+      "status": "up",
+      "tested": true,
+      "coverage": "Interação visual",
+      "httpStatus": 200,
+      "durationMs": 2338,
+      "startedAt": "2026-12-18T05:25:33.341Z",
+      "finishedAt": "2026-12-18T05:25:35.679Z",
+      "error": null,
+      "iframe": {
+        "present": false,
+        "visible": false,
+        "src": null,
+        "title": null
+      },
+      "canvas": {
+        "present": true,
+        "visible": true,
+        "inspectable": true,
+        "plausible": true,
+        "source": "page",
+        "width": 960,
+        "height": 540,
+        "x": 160,
+        "y": 71
+      },
+      "checks": [
+        {
+          "id": "http-status",
+          "label": "Resposta HTTP",
+          "status": "pass",
+          "detail": "200",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-present",
+          "label": "Iframe presente",
+          "status": "unknown",
+          "detail": "Iframe nao exigido para esta rota; verificacao nao aplicavel.",
+          "durationMs": 0
+        },
+        {
+          "id": "iframe-visible",
+          "label": "Iframe visivel",
+          "status": "unknown",
+          "detail": "Nao avaliado porque o iframe nao existe.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-present",
+          "label": "Canvas presente",
+          "status": "pass",
+          "detail": "Canvas localizado em page.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-visible",
+          "label": "Canvas visivel",
+          "status": "pass",
+          "detail": "Canvas visivel.",
+          "durationMs": 0
+        },
+        {
+          "id": "canvas-dimensions",
+          "label": "Dimensoes plausiveis do canvas",
+          "status": "pass",
+          "detail": "960x540 CSS px (minimo esperado: 200x120).",
+          "durationMs": 0
+        },
+        {
+          "id": "javascript-console",
+          "label": "Erros JavaScript no console",
+          "status": "pass",
+          "detail": "Nenhum erro JavaScript observado.",
+          "durationMs": 0
+        },
+        {
+          "id": "evidence-screenshot",
+          "label": "Screenshot final capturado",
+          "status": "pass",
+          "detail": "Captura salva no diretório local de evidências.",
+          "durationMs": 0
+        },
+        {
+          "id": "interaction-response",
+          "label": "Resposta visual a interação",
+          "status": "pass",
+          "detail": "Os pixels do canvas mudaram após os comandos permitidos.",
+          "durationMs": 0
+        }
+      ],
+      "evidence": {
+        "screenshotPath": "monitoracao/out/evidences/robo-labirinto-2026-12-18T05-25-35-632Z.png"
+      },
+      "interaction": {
+        "executed": true,
+        "responded": true,
+        "actionsCount": 2
+      }
+    }
+  ]
+}

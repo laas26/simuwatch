@@ -1,0 +1,35 @@
+# DAST: varredura dinamica (ZAP baseline) apenas no site publicado da equipe.
+# Alvo permitido: somente https://laas26.github.io/simuwatch/ (ver AGENTS.md e allowlist).
+# Contra servico de terceiro: somente com autorizacao escrita (docs/runbooks.md).
+# SHAs verificados em 19/12/2026; o Dependabot (ecosystem github-actions) mantem atualizado.
+name: ZAP Baseline
+
+on:
+  schedule:
+    - cron: '47 4 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zap-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: Baseline scan no site publicado
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout do codigo-fonte
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: ZAP Baseline Scan
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: 'https://laas26.github.io/simuwatch/'
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: zap-baseline
+          cmd_options: '-m 5'

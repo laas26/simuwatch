@@ -1,0 +1,27 @@
+# Mantém as dependências e as GitHub Actions atualizadas via PR automático.
+# Cada PR passa pela suíte (synthetic-monitor em pull_request) antes do merge.
+version: 2
+updates:
+  # Dependências do motor de monitoramento
+  - package-ecosystem: "npm"
+    directory: "/monitoracao"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+
+  # Dependências do painel
+  - package-ecosystem: "npm"
+    directory: "/dashboard"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+
+  # Actions dos workflows (atualiza SHA + comentário de versão)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3

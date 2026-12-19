@@ -55,7 +55,7 @@ jobs:
 
       # Verificação de segurança 1: segredos expostos no código/histórico
       - name: Security Scan 1 - Gitleaks (segredos e credenciais)
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # necessário apenas em repositórios de organização

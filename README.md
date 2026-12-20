@@ -5,6 +5,7 @@
 ![Versão](https://img.shields.io/badge/Vers%C3%A3o-1.1.1-425466?style=flat)
 
 > **SimuWatch** é um projeto independente. Logotipo, nome e aplicações pertencem ao próprio projeto; qualquer cópia, fork ou derivação não implica parceria ou afiliação.
+> [**Repositório oficial.**](https://github.com/laas26/simuwatch/)
 
 O **SimuWatch** é um monitor sintético de caixa-preta para **aplicações web interativas e gráficas (`<canvas>`)**, como simuladores educacionais, laboratórios virtuais e jogos HTML5. O Playwright verifica rotas explicitamente configuradas, observa sinais HTTP, `iframe`, `canvas` e console, executa apenas interações declaradas e produz resultados JSON validados por schema. O painel dispensa servidor backend dedicado, sendo publicado no GitHub Pages e atualizado de forma automatizada via GitHub Actions, sem exigir acesso ao código-fonte das aplicações monitoradas.
 
@@ -21,7 +22,7 @@ Os dois alvos monitorados são aplicações próprias publicadas junto com o pai
 O código-fonte dessas aplicações fica em `simuladores/` e é copiado para `dashboard/dist/simuladores/` no build, na mesma origem do painel.
 
 > [!NOTE]
-> Relatórios e screenshots em `dashboard/public/` registram uma execução específica e não garantem disponibilidade atual. Execuções live exigem autorização, allowlist e HTTPS: veja a [Política de Segurança](SECURITY.md).
+> Relatórios e screenshots em `dashboard/public/` registram uma execução específica e não garantem disponibilidade atual. Execuções live exigem autorização, allowlist e HTTPS: veja a [**Política de Segurança**](SECURITY.md).
 
 [![Prévia do painel SimuWatch](docs/screenshots/dashboard-preview.png)](https://laas26.github.io/simuwatch/#inicio)
 
@@ -41,7 +42,7 @@ flowchart LR
 - **Evidências locais e para o painel:** o runner salva PNGs em `monitoracao/out/evidences/`. O modo live também sincroniza o JSON e as capturas válidas para `dashboard/public/data/` e `dashboard/public/evidences/`; revise essas alterações antes de publicá-las.
 - **Demonstração isolada:** cenários mock usam `127.0.0.1` e permitem reproduzir resultados sem consultar simuladores públicos.
 
-O fluxo completo, de onde vêm as URLs até o painel publicado (inclusive o papel da branch `monitor-data`), está no guia [Como Funciona](docs/como-funciona.md).
+O fluxo completo, de onde vêm as URLs até o painel publicado (inclusive o papel da branch `monitor-data`), está no guia [**Como Funciona**](docs/como-funciona.md).
 
 ## Como executar
 
@@ -54,7 +55,7 @@ npm test                                              # typecheck + unit + E2E
 npm run dashboard:serve                               # http://127.0.0.1:4174/dashboard/ (Ctrl+C encerra)
 ```
 
-Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell** e **quality gate** - estão no guia [Como Executar (completo)](docs/como-executar.md).
+Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell** e **quality gate** - estão no guia [**Como Executar (completo**)](docs/como-executar.md).
 
 ## Tecnologias
 
@@ -76,11 +77,11 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 │   │   └── evidences/              # Capturas de tela públicas dos simuladores
 │   └── src/                        # Interface, adaptadores e componentes estáticos
 ├── docs/
-│   ├── screenshots/                # Captura de tela oficial do painel
+│   ├── screenshots/
+├── sdd/                            # Especificações (SDD)
 │   ├── arquitetura.md              # Fluxo de dados, regras e decisões técnicas
 │   ├── como-adicionar-simulador.md # Guia para cadastrar novos simuladores
 │   ├── como-executar.md            # Guia completo de comandos de execução
-│   ├── como-funciona.md            # Fluxo ponta a ponta, branches e modo local × CI
 │   ├── runbooks.md                 # Procedimentos de resposta a incidentes
 │   └── prd-fase-2.md               # Requisitos da próxima fase
 ├── monitoracao/
@@ -100,14 +101,16 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 └── SECURITY.md                     # Política de segurança e limites operacionais
 ```
 
-- [Como Funciona o SimuWatch](docs/como-funciona.md)
-- [Arquitetura do Projeto](docs/arquitetura.md)
-- [Como Adicionar um Simulador](docs/como-adicionar-simulador.md)
-- [Runbooks de Resposta a Incidentes](docs/runbooks.md)
-- [PRD da Fase 2](docs/prd-fase-2.md)
-- [Changelog](CHANGELOG.md)
-- [Guia de Contribuição](CONTRIBUTING.md)
-- [Licença MIT](LICENSE)
+- [**Arquitetura do Projeto**](docs/arquitetura.md)
+- [**Como Adicionar um Simulador**](docs/como-adicionar-simulador.md)
+- [**Runbooks de Resposta a Incidentes**](docs/runbooks.md)
+- [**PRD da Fase 2**](docs/prd-fase-2.md)
+- [**Changelog**](CHANGELOG.md)
+- [**Guia de Contribuição**](CONTRIBUTING.md)
+- [**Licença MIT**](LICENSE)
+
+- **[Ver todos os documentos do projeto](docs/)**
+
 
 ## Equipe
 

@@ -1,13 +1,13 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-21T05:43:13.662Z",
+  "generatedAt": "2026-12-21T15:25:57.923Z",
   "latest": {
-    "runId": "50737193057",
+    "runId": "50833436359",
     "attempt": 1,
-    "generatedAt": "2026-12-21T05:42:48.203Z",
-    "startedAt": "2026-12-21T05:42:42.333Z",
-    "finishedAt": "2026-12-21T05:42:48.203Z",
-    "overallStatus": "up",
+    "generatedAt": "2026-12-21T15:25:17.062Z",
+    "startedAt": "2026-12-21T15:25:13.022Z",
+    "finishedAt": "2026-12-21T15:25:17.062Z",
+    "overallStatus": "degraded",
     "source": "automatic",
     "target": {
       "kind": "live",
@@ -16,21 +16,50 @@
     "summary": {
       "total": 2,
       "tested": 2,
-      "up": 2,
+      "up": 1,
       "degraded": 0,
-      "down": 0,
+      "down": 1,
       "unknown": 0,
       "checks": {
-        "pass": 14,
-        "fail": 0,
-        "unknown": 4
+        "pass": 8,
+        "fail": 3,
+        "unknown": 7
       }
     },
-    "path": "history/2026/12/21/50737193057-1.json",
+    "path": "history/2026/12/21/50833436359-1.json",
     "commit": "05746f5e17787336c68103d77ce0e97bea8d5736",
     "branch": "main"
   },
   "runs": [
+    {
+      "runId": "50833436359",
+      "attempt": 1,
+      "generatedAt": "2026-12-21T15:25:17.062Z",
+      "startedAt": "2026-12-21T15:25:13.022Z",
+      "finishedAt": "2026-12-21T15:25:17.062Z",
+      "overallStatus": "degraded",
+      "source": "automatic",
+      "target": {
+        "kind": "live",
+        "baseUrl": "https://laas26.github.io/"
+      },
+      "summary": {
+        "total": 2,
+        "tested": 2,
+        "up": 1,
+        "degraded": 0,
+        "down": 1,
+        "unknown": 0,
+        "checks": {
+          "pass": 8,
+          "fail": 3,
+          "unknown": 7
+        }
+      },
+      "path": "history/2026/12/21/50833436359-1.json",
+      "commit": "05746f5e17787336c68103d77ce0e97bea8d5736",
+      "branch": "main"
+    },
     {
       "runId": "50737193057",
       "attempt": 1,

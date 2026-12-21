@@ -10,7 +10,7 @@
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "devDependencies": {
-    "@types/node": "^22.19.1",
+    "@types/node": "^26.6.12",
     "tsx": "4.23.16",
     "typescript": "5.9.3"
   }

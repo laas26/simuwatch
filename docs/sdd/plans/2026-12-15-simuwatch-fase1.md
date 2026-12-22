@@ -1,4 +1,4 @@
-# SimuWatch — Plano de Implementação (Fase 1)
+# SimuWatch: Plano de Implementação (Fase 1)
 
 > **Para trabalhadores agênticos:** SUB-SKILL OBRIGATÓRIO: use superpowers:subagent-driven-development (recomendado) ou superpowers:executing-plans para implementar este plano tarefa por tarefa. Os passos usam a sintaxe de checkbox (`- [ ]`) para acompanhamento.
 
@@ -38,13 +38,13 @@
 - Consome: N/A
 - Produz: `validateMonitorResult`, `validateMonitorIndex`, `assertValidMonitorResult`, `assertValidMonitorIndex` (em `monitoracao/lib/schema.ts`).
 
-- [ ] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/schema.test.ts`: schemas ausentes ou inválidos são reprovados; schemas válidos passam.
+- [x] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/schema.test.ts`: schemas ausentes ou inválidos são reprovados; schemas válidos passam.
 
-- [ ] **Passo 2: Rodar o teste e confirmar que falha** — Executar: `cd monitoracao && node --import tsx --test tests/unit/schema.test.ts`; Esperado: FAIL (módulos de validação não existem).
+- [x] **Passo 2: Rodar o teste e confirmar que falha**. Executar: `cd monitoracao && node --import tsx --test tests/unit/schema.test.ts`; Esperado: FAIL (módulos de validação não existem).
 
-- [ ] **Passo 3: Implementar os schemas em `schemas/` e as funções de validação em `monitoracao/lib/schema.ts`.**
+- [x] **Passo 3: Implementar os schemas em `schemas/` e as funções de validação em `monitoracao/lib/schema.ts`.**
 
-- [ ] **Passo 4: Rodar o teste e confirmar que passa** — Esperado: PASS.
+- [x] **Passo 4: Rodar o teste e confirmar que passa**. Esperado: PASS.
 
 ### Tarefa 2: Validação da allowlist
 
@@ -55,13 +55,13 @@
 - Consome: N/A
 - Produz: `normalizeHost`, `validateRoutePath`, `validateAllowlist`, `loadAllowlist`, `validateLiveTarget`, `localHttpEnabled`, `assertRouteAllowed`.
 
-- [ ] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/allowlist.test.ts`: host não normalizado, path malformado, duplicados e origem live inválida são reprovados; origem loopback aceita com `SIMUWATCH_MONITOR_LOCAL_HTTP=true`.
+- [x] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/allowlist.test.ts`: host não normalizado, path malformado, duplicados e origem live inválida são reprovados; origem loopback aceita com `SIMUWATCH_MONITOR_LOCAL_HTTP=true`.
 
-- [ ] **Passo 2: Rodar o teste e confirmar que falha** — Esperado: FAIL.
+- [x] **Passo 2: Rodar o teste e confirmar que falha**. Esperado: FAIL.
 
-- [ ] **Passo 3: Implementar `monitoracao/lib/allowlist.ts` com as funções listadas.**
+- [x] **Passo 3: Implementar `monitoracao/lib/allowlist.ts` com as funções listadas.**
 
-- [ ] **Passo 4: Rodar o teste e confirmar que passa** — Esperado: PASS.
+- [x] **Passo 4: Rodar o teste e confirmar que passa**. Esperado: PASS.
 
 ### Tarefa 3: Runner e checks (coleta)
 
@@ -72,13 +72,13 @@
 - Consome: `checkRoute` (de `monitoracao/lib/checks.ts`); `run-monitor.ts` orquestra: carrega a allowlist, navega por rota, chama `checkRoute`, constrói o resultado e grava o JSON.
 - Produz: `checkRoute(page, baseUrl, entry, options)`; orquestração em `run-monitor.ts`; código de saída 1 se algum monitor não for `up`.
 
-- [ ] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/checks.test.ts`: navegação, HTTP fora de 200-399, iframe/canvas ausentes, erro de console, ação sem resposta e screenshot esperado não capturado produzem entradas `down`/`degraded`.
+- [x] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/checks.test.ts`: navegação, HTTP fora de 200-399, iframe/canvas ausentes, erro de console, ação sem resposta e screenshot esperado não capturado produzem entradas `down`/`degraded`.
 
-- [ ] **Passo 2: Rodar o teste e confirmar que falha** — Esperado: FAIL.
+- [x] **Passo 2: Rodar o teste e confirmar que falha**. Esperado: FAIL.
 
-- [ ] **Passo 3: Implementar `monitoracao/lib/checks.ts` e `monitoracao/scripts/run-monitor.ts`.**
+- [x] **Passo 3: Implementar `monitoracao/lib/checks.ts` e `monitoracao/scripts/run-monitor.ts`.**
 
-- [ ] **Passo 4: Rodar o teste e confirmar que passa** — Esperado: PASS.
+- [x] **Passo 4: Rodar o teste e confirmar que passa**. Esperado: PASS.
 
 ### Tarefa 4: Normalização e histórico
 
@@ -89,13 +89,13 @@
 - Consome: `MonitorResult` validado (de `schemas/monitor-results.schema.json`).
 - Produz: `buildResult`, `historyPathFor`, `writeJson`, `readJson`, `loadHistoryEntries`, `applyRetention`, `rebuildHistory`; script `build:index` escreve `latest.json` e `index.json`.
 
-- [ ] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/normalize.test.ts`: `buildResult` deriva resumo e status; `historyPathFor` produz `history/AAAA/MM/DD/<run-id>-<tentativa>.json`; `rebuildHistory` gera `latest.json` e `index.json`.
+- [x] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/normalize.test.ts`: `buildResult` deriva resumo e status; `historyPathFor` produz `history/AAAA/MM/DD/<run-id>-<tentativa>.json`; `rebuildHistory` gera `latest.json` e `index.json`.
 
-- [ ] **Passo 2: Rodar o teste e confirmar que falha** — Esperado: FAIL.
+- [x] **Passo 2: Rodar o teste e confirmar que falha**. Esperado: FAIL.
 
-- [ ] **Passo 3: Implementar `monitoracao/lib/normalize.ts` e `monitoracao/scripts/build-index.ts`.**
+- [x] **Passo 3: Implementar `monitoracao/lib/normalize.ts` e `monitoracao/scripts/build-index.ts`.**
 
-- [ ] **Passo 4: Rodar o teste e confirmar que passa** — Esperado: PASS.
+- [x] **Passo 4: Rodar o teste e confirmar que passa**. Esperado: PASS.
 
 ### Tarefa 5: Painel estático
 
@@ -107,13 +107,13 @@
 - Consome: JSONs do contrato (`monitor-result`, índice) já validados.
 - Produz: adaptador/validação dos payloads; renderização por string; cópia de assets no build.
 
-- [ ] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/adapter.test.ts`: payloads inválidos são rejeitados; payloads válidos são adaptados; o painel renderiza a demonstração quando o payload é inválido.
+- [x] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/adapter.test.ts`: payloads inválidos são rejeitados; payloads válidos são adaptados; o painel renderiza a demonstração quando o payload é inválido.
 
-- [ ] **Passo 2: Rodar o teste e confirmar que falha** — Esperado: FAIL.
+- [x] **Passo 2: Rodar o teste e confirmar que falha**. Esperado: FAIL.
 
-- [ ] **Passo 3: Implementar `dashboard/src/monitor-adapter.ts`, `dashboard/src/main.ts`, `dashboard/index.html` e ajustar `dashboard/scripts/copy-assets.ts`.**
+- [x] **Passo 3: Implementar `dashboard/src/monitor-adapter.ts`, `dashboard/src/main.ts`, `dashboard/index.html` e ajustar `dashboard/scripts/copy-assets.ts`.**
 
-- [ ] **Passo 4: Rodar o teste e confirmar que passa** — Esperado: PASS.
+- [x] **Passo 4: Rodar o teste e confirmar que passa**. Esperado: PASS.
 
 ### Tarefa 6: Modo mock e cenários
 
@@ -124,10 +124,10 @@
 - Consome: servidor mock local (`monitoracao/tests/mock-server.ts`).
 - Produz: `demo:scenarios` (gera relatórios e imagens de demonstração em `127.0.0.1`); `demo:gate` (reproduz cenários intencionalmente `degraded` e `down` e reprova com código de saída 1).
 
-- [ ] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/demo.test.ts`: os cenários mock usam apenas `127.0.0.1` e o gate reprova os estados não saudáveis.
+- [x] **Passo 1: Escrever o teste que falha** em `monitoracao/tests/unit/demo.test.ts`: os cenários mock usam apenas `127.0.0.1` e o gate reprova os estados não saudáveis.
 
-- [ ] **Passo 2: Rodar o teste e confirmar que falha** — Esperado: FAIL.
+- [x] **Passo 2: Rodar o teste e confirmar que falha**. Esperado: FAIL.
 
-- [ ] **Passo 3: Implementar `monitoracao/scripts/demo-scenarios.ts` e `monitoracao/scripts/demo-gate.ts`.**
+- [x] **Passo 3: Implementar `monitoracao/scripts/demo-scenarios.ts` e `monitoracao/scripts/demo-gate.ts`.**
 
-- [ ] **Passo 4: Rodar o teste e confirmar que passa** — Esperado: PASS.
+- [x] **Passo 4: Rodar o teste e confirmar que passa**. Esperado: PASS.

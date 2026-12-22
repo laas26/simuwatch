@@ -1,4 +1,4 @@
-# Design — SimuWatch
+# Design do SimuWatch
 
 ## Intenção
 
@@ -41,13 +41,13 @@ O SimuWatch monitora simuladores como um visitante anônimo os observaria no nav
 
 ## Abordagens consideradas
 
-- **Monitor de caixa-preta via Playwright:** (1) Playwright navega como visitante, inspeciona `iframe`, `canvas` e console e executa interações declaradas — escolhida; (2) inspeção programática do código-fonte — descartada porque a coleta precisa acontecer de fora, do mesmo jeito que um visitante veria.
-- **Contratos versionados antes de banco de dados:** (1) JSON Schema versionado para allowlist, resultado e índice — escolhida; (2) banco de dados — descartada porque não é necessário para o produto.
-- **Painel estático:** (1) HTML, CSS, TypeScript compilado, JSON e PNGs — escolhida; (2) backend dedicado — descartada.
-- **Publicação no GitHub Pages:** (1) hospedagem estática na mesma origem dos simuladores, sob o subcaminho `/simuwatch/` — escolhida; (2) outro host — descartada.
-- **Alertas proativos:** (1) webhooks configurados pelo usuário (Slack, Discord e e-mail) — escolhida; (2) notificação apenas no painel — descartada porque não comunica fora da demonstração.
-- **Histórico temporal:** (1) cálculo a partir do histórico JSON já versionado, sem banco de dados — escolhida; (2) banco de dados — descartada porque não é necessário para o produto.
-- **Onboarding assistido:** (1) assistente guiado com prova de propriedade do domínio por DNS TXT ou arquivo — escolhida; (2) cadastro automatizado — descartada porque o projeto não tem autenticação.
+- **Monitor de caixa-preta via Playwright:** (1) Playwright navega como visitante, inspeciona `iframe`, `canvas` e console e executa interações declaradas: escolhida; (2) inspeção programática do código-fonte: descartada porque a coleta precisa acontecer de fora, do mesmo jeito que um visitante veria.
+- **Contratos versionados antes de banco de dados:** (1) JSON Schema versionado para allowlist, resultado e índice: escolhida; (2) banco de dados: descartada porque não é necessário para o produto.
+- **Painel estático:** (1) HTML, CSS, TypeScript compilado, JSON e PNGs: escolhida; (2) backend dedicado: descartada.
+- **Publicação no GitHub Pages:** (1) hospedagem estática na mesma origem dos simuladores, sob o subcaminho `/simuwatch/`: escolhida; (2) outro host: descartada.
+- **Alertas proativos:** (1) webhooks configurados pelo usuário (Slack, Discord e e-mail): escolhida; (2) notificação apenas no painel: descartada porque não comunica fora da demonstração.
+- **Histórico temporal:** (1) cálculo a partir do histórico JSON já versionado, sem banco de dados: escolhida; (2) banco de dados: descartada porque não é necessário para o produto.
+- **Onboarding assistido:** (1) assistente guiado com prova de propriedade do domínio por DNS TXT ou arquivo: escolhida; (2) cadastro automatizado: descartada porque o projeto não tem autenticação.
 
 ## Decisões de implementação
 
@@ -63,7 +63,7 @@ O SimuWatch monitora simuladores como um visitante anônimo os observaria no nav
 - Os gráficos de SLA são calculados a partir do histórico JSON versionado, sem novo banco de dados (RF-7, RN-4).
 - O onboarding exige prova de propriedade do domínio por DNS TXT ou arquivo antes de gerar a configuração live (RF-10, RF-11, RN-5).
 - Segredos de webhook ficam em variáveis de ambiente (`SIMUWATCH_ALERT_*`, `SIMUWATCH_SMTP_*`), fora do Git (RN-1); na `feat/fase-2`, a deduplicação de alertas persiste o estado em `out/alert-state.json` entre execuções.
-- O `out/sla.json` declara `schemaVersion` `1.0.0`, mas ainda não tem schema versionado em `schemas/` — a validação atual é manual no painel (RN-6 pendente em qualquer branch; ver a Tarefa 5 do plano).
+- O `out/sla.json` declara `schemaVersion` `1.0.0`, mas ainda não tem schema versionado em `schemas/`: a validação atual é manual no painel (RN-6 pendente em qualquer branch; ver a Tarefa 5 do plano).
 - Limite de taxa por execução (RN-3) não está implementado em nenhuma branch: a contenção atual é a deduplicação por `rota|status`. Registrado como dívida na Tarefa 10 do plano.
 
 ## Rastreabilidade com o PRD da Fase 2

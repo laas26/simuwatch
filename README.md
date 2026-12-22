@@ -101,15 +101,18 @@ Comandos detalhados - **modo live autorizado**, **loopback local**, **PowerShell
 └── SECURITY.md                     # Política de segurança e limites operacionais
 ```
 
+- [**Índice de Documentos**](docs/README.md)
 - [**Arquitetura do Projeto**](docs/arquitetura.md)
 - [**Como Adicionar um Simulador**](docs/como-adicionar-simulador.md)
 - [**Runbooks de Resposta a Incidentes**](docs/runbooks.md)
+- [**Design do Painel**](docs/design-painel.md)
 - [**PRD da Fase 2**](docs/prd-fase-2.md)
+- [**Spec e Plano da Fase 2 (SDD)**](docs/sdd/plans/2026-12-15-simuwatch-fase2.md)
 - [**Changelog**](CHANGELOG.md)
 - [**Guia de Contribuição**](CONTRIBUTING.md)
 - [**Licença MIT**](LICENSE)
 
-- **[Ver todos os documentos do projeto](docs/)**
+- **[Ver todos os documentos do projeto](docs/README.md)**
 
 
 ## Equipe

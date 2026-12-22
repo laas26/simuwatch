@@ -4,6 +4,8 @@
 
 Este PRD define os requisitos da segunda fase do SimuWatch, correspondente à seção [Evoluções futuras](arquitetura.md#evoluções-futuras). A fase 1 está entregue e documentada (desde a `v1.1.0`); este documento serve de base para construir a fase 2 sem reabrir decisões já tomadas.
 
+**Status:** implementado na branch `feat/fase-2`, pendente de merge. Rastreabilidade requisito a requisito no [plano de implementação](sdd/plans/2026-12-15-simuwatch-fase2.md) e decisões de design na [spec](sdd/specs/2026-12-15-simuwatch-design.md). Pendências abertas (RN-3, RN-6 e RF-12) estão registradas na seção *Projeção* do plano.
+
 ## Contexto
 
 A fase 1 monitora os simuladores e publica o resultado, mas o fluxo é reativo: alguém precisa executar o fluxo ou abrir o painel para perceber uma falha. Também não existe tendência de disponibilidade ao longo do tempo, e quem deseja monitorar uma nova aplicação precisa montar a configuração manualmente.

@@ -10,10 +10,12 @@
 
 **Spec:** `docs/sdd/specs/2026-12-15-simuwatch-design.md`
 
+> **Status de implementação:** a fase 2 foi implementada na branch `feat/fase-2` (Tasks 1 a 9). Esta branch parte da `main`, onde todos os checkboxes abaixo permanecem em aberto. Mesmo na `feat/fase-2`, seguem abertas as pendências **RN-3** (Task 10), **RN-6** (Task 5 Step 5) e **RF-12** (Task 8 Step 5) — ver a seção *Projeção* no fim deste plano.
+
 ## Global Constraints
 
 - Node.js 20+, npm; TypeScript; Playwright + Chromium; JSON Schema (Ajv); GitHub Actions.
-- Contratos versionados: resultado e índice usam `schemaVersion` `1.0.0`; o contrato da allowlist usa `1`.
+- Contratos versionados: resultado e índice usam `schemaVersion` `1.0.0`; o contrato da allowlist usa `1`. O relatório de SLA (`out/sla.json`) também declara `schemaVersion` `1.0.0` e precisa de schema versionado em `schemas/` validado por Ajv (RN-6 — pendente, ver Task 5 Step 5).
 - Regras do projeto (AGENTS.md): status válidos; histórico imutável em `history/AAAA/MM/DD/<run-id>-<tentativa>.json`; `latest.json` e `index.json` são derivados; uma execução divergente não pode sobrescrever outra com o mesmo identificador.
 - Live exige autorização escrita, allowlist correspondente e HTTPS; o modo local aceita apenas hosts de loopback (`127.0.0.1`, `localhost`, `::1`) e nunca afrouxa as regras de HTTPS para alvos remotos.
 - Não alterar `.github/workflows/ci-security.yml`; não usar `pull_request_target`.
@@ -26,6 +28,7 @@
 - **Execução mock com falha:** comportamento esperado: nenhum alerta (Task 3).
 - **Sem dados para uma semana no histórico:** comportamento esperado: a semana não entra no cálculo do SLA; execuções sem dados permanecem `unknown` e não contam (Task 4).
 - **Novo domínio sem prova de propriedade:** comportamento esperado: o onboarding não gera configuração live (Task 9).
+- **Mais alertas que o teto da execução:** comportamento esperado: envia no máximo o teto permitido e registra o descarte (Task 10 — pendente, RN-3).
 
 ---
 
@@ -38,11 +41,11 @@
 - Consumes: `MonitorResult` (de `monitoracao/lib/normalize.ts`).
 - Produces: `interface Alert { route: string; status: 'down' | 'degraded'; message: string; dedupKey: string }`; `collectAlerts(result: MonitorResult): Alert[]`; `dedupeAlerts(alerts: Alert[], seen: Set<string>): Alert[]`.
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/alerts.test.ts`: monitórios com status `down`/`degraded` viram alertas; monitórios `up` não; `dedupeAlerts` descarta duplicatas pelo `dedupKey` e mantém alerta quando o status muda.
+- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/alerts.test.ts`: monitórios com status `down`/`degraded` viram alertas; monitórios `up` não; `dedupeAlerts` descarta duplicatas pelo `dedupKey` e mantém alerta quando o status muda (RF-3).
 
 - [ ] **Step 2: Rodar o teste e confirmar que falha** — Run: `cd monitoracao && node --import tsx --test tests/unit/alerts.test.ts`; Expected: FAIL (módulo não existe).
 
-- [ ] **Step 3: Implementar `collectAlerts` e `dedupeAlerts`**: `collectAlerts` filtra monitórios com status `down`/`degraded` e monta a mensagem (rota, status, horário, execução `run.id`/`attempt` e link da evidência); `dedupeAlerts` mantém o primeiro alerta por `dedupKey` e gera novo quando o status muda.
+- [ ] **Step 3: Implementar `collectAlerts` e `dedupeAlerts`**: `collectAlerts` filtra monitórios com status `down`/`degraded` e monta a mensagem (rota, status, horário, execução `run.id`/`attempt` e link da evidência); `dedupeAlerts` mantém o primeiro alerta por `dedupKey` e gera novo quando o status muda (RF-2, RF-3).
 
 - [ ] **Step 4: Rodar o teste e confirmar que passa** — Expected: PASS.
 
@@ -53,9 +56,9 @@
 
 **Interfaces:**
 - Consumes: `Alert` (Task 1).
-- Produces: `sendAlert(alert: Alert, config: AlertWebhookConfig[]): Promise<void>`; `interface AlertWebhookConfig { type: 'slack' | 'discord' | 'email'; url?: string; smtp?: { host: string; port: number; user: string; pass: string } }`.
+- Produces: `sendAlert(alert: Alert, config: AlertWebhookConfig[]): Promise<void>`; `interface AlertWebhookConfig { type: 'slack' | 'discord' | 'email'; url?: string; smtp?: { host: string; port: number; user: string; pass: string } }` (RF-1).
 
-- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/webhooks.test.ts`: envio para Slack (incoming webhook), Discord (webhook) e e-mail (SMTP); segredos lidos de variáveis de ambiente, não do código.
+- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/webhooks.test.ts`: envio para Slack (incoming webhook), Discord (webhook) e e-mail (SMTP); segredos lidos de variáveis de ambiente, não do código (RN-1).
 
 - [ ] **Step 2: Rodar e confirmar que falha** — Expected: FAIL.
 
@@ -104,7 +107,7 @@
 
 **Interfaces:**
 - Consumes: `loadHistoryEntries`, `computeWeeklyAvailability` (Task 4).
-- Produces: script `build:sla` (registrado em `monitoracao/package.json`) que lê o histórico e escreve `out/sla.json`.
+- Produces: script `build:sla` (registrado em `monitoracao/package.json`) que lê o histórico e escreve `out/sla.json` (RF-7).
 
 - [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/build-sla.test.ts`.
 
@@ -113,6 +116,8 @@
 - [ ] **Step 3: Implementar o script.**
 
 - [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+
+- [ ] **Step 5 (pendente — RN-6): criar `schemas/sla.schema.json`** versionado para o payload de `out/sla.json` e validá-lo com Ajv no `build:sla`, em vez da validação manual atual em `dashboard/src/sla.ts`. Referência: `schemas/monitor-results.schema.json`. Não implementado em nenhuma branch.
 
 ### Task 6: Painel de SLA no dashboard
 
@@ -139,7 +144,7 @@
 
 **Interfaces:**
 - Consumes: `fetch` (navegação HTTPS no domínio).
-- Produces: `verifyDomainProof(domain: string): Promise<boolean>` (TXT DNS ou arquivo servido no domínio).
+- Produces: `verifyDomainProof(domain: string): Promise<boolean>` (TXT DNS ou arquivo servido no domínio; canais públicos de comprovação, sem credenciais do dono — RN-5).
 
 - [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/domain-proof.test.ts`: casos TXT presente, arquivo presente e ausente.
 
@@ -167,6 +172,8 @@
 
 - [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
 
+- [ ] **Step 5 (pendente — RF-12): teste do fluxo mínimo de dados.** O teste do onboarding deve verificar que o assistente não coleta dados além dos necessários para provar a propriedade e gerar a configuração (RF-12). Nem na `feat/fase-2` há essa cobertura.
+
 ### Task 9: Gate de prova no modo live
 
 **Files:**
@@ -183,3 +190,57 @@
 - [ ] **Step 3: Implementar o gate no validador live.**
 
 - [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+
+---
+
+### Task 10 (pendente — dívida RN-3): Limite de alertas por execução
+
+> **Status: não implementado em nenhuma branch** (nem na `feat/fase-2`). O `docs/prd-fase-2.md` define o RN-3 (*"alertas não podem gerar efeito cascata, com limite de taxa por execução"*) e o risco associado (*"deduplicação **e** limite de taxa são obrigatórios"*). Hoje a única contenção é a deduplicação por `rota|status` (Task 1): ela limita o volume, mas **não atende literalmente ao teto por execução**. Registrado como dívida técnica — deve ser fechado antes de habilitar webhooks reais em produção.
+
+**Files:**
+- Modify: `monitoracao/scripts/run-monitor.ts` (e/ou `monitoracao/lib/alerts.ts`)
+
+**Interfaces:**
+- Consumes: `Alert[]` deduplicados (Task 1), `dispatchLiveAlerts` (Task 3).
+- Produces: teto de alertas por execução — ex.: `maxAlertsPerRun`, configurável por `SIMUWATCH_ALERT_MAX_PER_RUN` com padrão conservador — aplicado antes do envio; excedente é registrado no log da execução, nunca silenciosamente descartado (RN-3, RN-6).
+
+- [ ] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/run-monitor-alerts.test.ts` (ou arquivo dedicado): execução com mais alertas que o teto envia no máximo o teto e registra o descarte.
+
+- [ ] **Step 2: Rodar e confirmar que falha** — Run: `cd monitoracao && node --import tsx --test tests/unit/run-monitor-alerts.test.ts`; Expected: FAIL.
+
+- [ ] **Step 3: Implementar o teto por execução em `dispatchLiveAlerts`.**
+
+- [ ] **Step 4: Rodar e confirmar que passa** — Expected: PASS.
+
+---
+
+## Projeção — estado e próximos passos da Fase 2
+
+> **Escopo desta seção:** registrar o que ainda falta e o que pode vir depois. **Não é compromisso de entrega** e não altera nenhuma decisão do `docs/prd-fase-2.md`.
+
+### Estado da implementação
+
+- Na `main`, a fase 2 ainda **não foi implementada**: todos os checkboxes deste plano estão em aberto.
+- A implementação vive na branch `feat/fase-2` (Tasks 1 a 9). As pendências da tabela abaixo continuam abertas **mesmo lá**.
+
+### Pendências que permanecem abertas
+
+| Item | Requisito | Estado |
+| --- | --- | --- |
+| Task 10 — teto de alertas por execução | RN-3 | não implementado em nenhuma branch (dívida técnica) |
+| Task 5 Step 5 — `schemas/sla.schema.json` | RN-6 | não implementado em nenhuma branch (dívida técnica) |
+| Task 8 Step 5 — teste do fluxo mínimo de dados | RF-12 | sem cobertura de teste em nenhuma branch |
+
+### Dependência crítica para a Fase 2 render
+
+O agendamento atual executa apenas **mocks** (ver `docs/prd-fase-2.md`, seção *Riscos e dependências*). Alertas (M1) e SLA (M2) só exercitam de verdade com **execuções live autorizadas em recorrência** — sem isso, os marcos ficam implementados mas não exercitados. Essa é a condição a resolver antes de considerar a fase concluída na prática.
+
+### Candidatos de fase futura (não comprometidos)
+
+- Expandir a cobertura: novos simuladores e rotas, seguindo `docs/como-adicionar-simulador.md`.
+- Novos transportadores de alerta (ex.: Telegram, webhook genérico) em `monitoracao/lib/webhooks.ts`.
+- Assistente de consulta que responda perguntas lendo **apenas** os JSONs publicados — sem backend e sem inferência, coerente com os anti-objetivos da spec.
+- Re-prova periódica de domínio no onboarding, com marcação `degraded` quando a prova expirar.
+- Linha do tempo de evidências no painel, a partir do `history/` imutável (comparação manual; regressão visual automática continua sendo não-objetivo).
+
+> Qualquer item acima exige PRD próprio antes de virar plano.

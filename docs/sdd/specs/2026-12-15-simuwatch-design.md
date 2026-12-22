@@ -61,11 +61,22 @@ O SimuWatch monitora simuladores como um visitante anônimo os observaria no nav
 - A sincronização do modo live copia apenas relatórios JSON e PNGs válidos para `dashboard/public/`; revisar o diff antes de publicar.
 - Alertas são disparados apenas em execuções live autorizadas; cenários mock continuam silenciosos (RF-4).
 - Os gráficos de SLA são calculados a partir do histórico JSON versionado, sem novo banco de dados (RF-7, RN-4).
-- O onboarding exige prova de propriedade do domínio por DNS TXT ou arquivo antes de gerar a configuração live (RF-10, RF-11).
+- O onboarding exige prova de propriedade do domínio por DNS TXT ou arquivo antes de gerar a configuração live (RF-10, RF-11, RN-5).
+- Segredos de webhook ficam em variáveis de ambiente (`SIMUWATCH_ALERT_*`, `SIMUWATCH_SMTP_*`), fora do Git (RN-1); na `feat/fase-2`, a deduplicação de alertas persiste o estado em `out/alert-state.json` entre execuções.
+- O `out/sla.json` declara `schemaVersion` `1.0.0`, mas ainda não tem schema versionado em `schemas/` — a validação atual é manual no painel (RN-6 pendente em qualquer branch; ver Task 5 do plano).
+- Limite de taxa por execução (RN-3) não está implementado em nenhuma branch: a contenção atual é a deduplicação por `rota|status`. Registrado como dívida na Task 10 do plano.
+
+## Rastreabilidade com o PRD da Fase 2
+
+> **Status:** a implementação vive na branch `feat/fase-2`. Os itens abaixo referem-se a essa branch.
+
+- **Requisitos funcionais:** RF-1, RF-2, RF-3, RF-4 → alertas (objetivo 6); RF-5, RF-6, RF-7, RF-8 → histórico com SLA (objetivo 7); RF-9, RF-10, RF-11, RF-12 → onboarding (objetivo 8).
+- **Requisitos não funcionais:** RN-1 (segredos em variáveis de ambiente), RN-2 (painel estático), RN-4 (SLA reproduzível) e RN-5 (canais públicos de prova) estão atendidos na `feat/fase-2`; **RN-3 e RN-6 permanecem pendentes** em qualquer branch e estão registrados no plano (Task 10 e Task 5 Step 5).
+- Pendências, dependências e candidatos de fase futura: ver o plano, seção **Projeção**.
 
 ## Verificação
 
 - `cd monitoracao && npm test` (typecheck + unit + E2E).
-- `npm run validate:config`, `npm run validate:result`, `npm run build:index`, `npm run demo:scenarios`, `npm run demo:gate` (este último pode retornar 1 por cenários intencionalmente `degraded` e `down`).
+- `npm run validate:config`, `npm run validate:result`, `npm run build:index`, `npm run demo:scenarios`, `npm run demo:gate` (este último pode retornar 1 por cenários intencionalmente `degraded` e `down`). Com a fase 2 (`feat/fase-2`): `npm run build:sla`.
 - `cd dashboard && npm run build`.
 - Os cenários mock usam apenas `127.0.0.1`.

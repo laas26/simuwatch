@@ -231,6 +231,16 @@
 | Tarefa 5, Passo 5 — `schemas/sla.schema.json` | RN-6 | não implementado em nenhuma branch (dívida técnica) |
 | Tarefa 8, Passo 5 — teste do fluxo mínimo de dados | RF-12 | sem cobertura de teste em nenhuma branch |
 
+### Bloqueios de revisão do PR #13 (condição para fusionar a fase 2)
+
+A revisão registrada em 18/dez/2026 no PR #13 (encerrado sem merge) apontou três erros que **continuam não corrigidos em nenhuma branch** — verificado em `origin/feat/fase-2` em 21/dez/2026:
+
+1. **O gate de prova quebra o live.** `laas26.github.io` não pode provar domínio (DNS gerido pelo GitHub; o Pages só serve sob `/simuwatch/`), o que deixaria todo run de 6 h vermelho. Correção prevista: prova opt-in/por host, isentando os 2 simuladores atuais.
+2. **Alertas re-alertam a cada 6 h.** O estado fica em `out/alert-state.json` (`monitoracao/scripts/run-monitor.ts`) e morre a cada checkout do CI, violando a RF-3. Correção prevista: persistir na branch `monitor-data`.
+3. **A prova por arquivo é bloqueada por CORS.** `monitoracao/lib/domain-proof.ts` ainda tenta o arquivo `.well-known` como alternativa ao TXT. Correção prevista: confiar só no TXT, idealmente via DoH.
+
+> Esses três ajustes são condição para qualquer merge da `feat/fase-2` na `main`.
+
 ### Dependência crítica para a Fase 2 render
 
 O agendamento atual executa apenas **mocks** (ver `docs/prd-fase-2.md`, seção *Riscos e dependências*). Alertas (M1) e SLA (M2) só exercitam de verdade com **execuções live autorizadas em recorrência** — sem isso, os marcos ficam implementados mas não exercitados. Essa é a condição a resolver antes de considerar a fase concluída na prática.

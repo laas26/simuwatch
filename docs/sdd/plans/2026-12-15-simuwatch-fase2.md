@@ -54,7 +54,7 @@
 **Interfaces:**
 - Consumes: `Alert` (Task 1).
 - Produces: `sendAlert(alert: Alert, config: AlertWebhookConfig[]): Promise<void>`; `interface AlertWebhookConfig { type: 'slack' | 'discord' | 'email'; url?: string; to?: string; from?: string; smtp?: { host: string; port: number; user: string; pass: string } }`.
-- Environment (RN-1): `SIMUWATCH_ALERT_SLACK_URL`, `SIMUWATCH_ALERT_DISCORD_URL`, `SIMUWATCH_ALERT_EMAIL_TO`, `SIMUWATCH_ALERT_EMAIL_FROM`, `SIMUWATCH_SMTP_HOST`, `SIMUWATCH_SMTP_PORT`, `SIMUWATCH_SMTP_USER`, `SIMUWATCH_SMTP_PASS`. Transporte sem configuração é ignorado; falha em um transporte não impede os demais (RN-3).
+- Environment (RN-1): `SIMUWATCH_ALERT_SLACK_URL`, `SIMUWATCH_ALERT_DISCORD_URL`, `SIMUWATCH_ALERT_EMAIL_TO`, `SIMUWATCH_ALERT_EMAIL_FROM`, `SIMUWATCH_SMTP_HOST`, `SIMUWATCH_SMTP_PORT`, `SIMUWATCH_SMTP_USER`, `SIMUWATCH_SMTP_PASS`. Transporte sem configuração é ignorado; falha em um transporte não impede os demais (RN-1).
 
 - [x] **Step 1: Escrever o teste que falha** em `monitoracao/tests/unit/webhooks.test.ts`: envio para Slack (incoming webhook), Discord (webhook) e e-mail (SMTP); segredos lidos de variáveis de ambiente, não do código.
 

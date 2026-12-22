@@ -24,7 +24,7 @@
     "dashboard:serve:fixtures": "tsx tests/dashboard-server.ts --port 4176 --mode ready"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "22.19.1",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

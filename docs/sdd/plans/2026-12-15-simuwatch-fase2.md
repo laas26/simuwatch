@@ -1,6 +1,6 @@
 # SimuWatch: Plano de Implementação (Fase 2)
 
-> **Para trabalhadores agênticos:** SUB-SKILL OBRIGATÓRIO: use superpowers:subagent-driven-development (recomendado) ou superpowers:executing-plans para implementar este plano tarefa por tarefa. Os passos usam a sintaxe de checkbox (`- [ ]`) para acompanhamento.
+> **Plano de implementação da fase 2.** Os itens marcados com `- [ ]` indicam tarefas pendentes de implementação.
 
 **Objetivo:** Implementar as próximas evoluções do SimuWatch (fase 2): alertas proativos, histórico temporal com SLA e onboarding assistido, conforme `docs/prd-fase-2.md`.
 

@@ -88,8 +88,10 @@ Um iframe cross-origin pode ser detectado como elemento da página, mas seu DOM 
 
 ## Evoluções futuras
 
+> **Status (branch `feat/fase-2`):** os três itens abaixo estão implementados nessa branch e aguardam merge — ver [PRD da Fase 2](prd-fase-2.md) e o [plano de implementação](sdd/plans/2026-12-15-simuwatch-fase2.md). Enquanto a branch não for fusionada, esta seção continua valendo para a `main`.
+
 Se o projeto for continuado em uma próxima fase, os três próximos passos seriam:
 
 - **Alertas proativos:** notificação em tempo real por webhooks para Slack, Discord e e-mail sempre que uma aplicação crítica falhar.
 - **Histórico temporal:** gráficos de disponibilidade (SLA) e tempo de resposta ao longo das semanas.
-- **Onboarding assistido:** assistente inteligente com validação de propriedade de domínio (registro DNS ou arquivo de verificação) para que o dono da aplicação gere seus próprios testes com segurança.
+- **Onboarding assistido:** assistente guiado com validação de propriedade de domínio (registro DNS ou arquivo de verificação) para que o dono da aplicação gere seus próprios testes com segurança.

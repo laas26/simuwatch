@@ -1,6 +1,6 @@
 # SimuWatch: Plano de Implementação (Fase 1)
 
-> **Para trabalhadores agênticos:** SUB-SKILL OBRIGATÓRIO: use superpowers:subagent-driven-development (recomendado) ou superpowers:executing-plans para implementar este plano tarefa por tarefa. Os passos usam a sintaxe de checkbox (`- [ ]`) para acompanhamento.
+> **Documento histórico da implementação da fase 1.** Concluído na versão `1.0.0` em 2026-12-12. Este arquivo registra o plano usado para organizar a implementação; para o estado atual do projeto, consulte o `CHANGELOG.md`, a arquitetura em `docs/arquitetura.md` e o guia `docs/como-funciona.md`.
 
 **Objetivo:** Implementar a fase 1 do SimuWatch: monitoramento sintético de caixa-preta, contratos versionados, painel estático e modo mock, conforme descrito na design.
 

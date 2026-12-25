@@ -1,23 +1,23 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-24T22:57:32.404Z",
+  "generatedAt": "2026-12-25T06:01:20.024Z",
   "source": "automatic",
   "target": {
     "kind": "live",
     "baseUrl": "https://laas26.github.io/"
   },
   "run": {
-    "id": "51682087367",
+    "id": "51736032873",
     "attempt": 1,
     "trigger": "schedule",
     "repository": "laas26/simuwatch",
     "commit": "c05e06981b944b92252ef6babbc87bfc79863f7f",
     "branch": "main",
     "workflow": "SimuWatch — monitoramento sintético",
-    "startedAt": "2026-12-24T22:57:26.902Z",
-    "finishedAt": "2026-12-24T22:57:32.404Z",
-    "durationMs": 5503,
-    "url": "https://github.com/laas26/simuwatch/actions/runs/51682087367"
+    "startedAt": "2026-12-25T06:01:14.765Z",
+    "finishedAt": "2026-12-25T06:01:20.024Z",
+    "durationMs": 5259,
+    "url": "https://github.com/laas26/simuwatch/actions/runs/51736032873"
   },
   "overallStatus": "up",
   "summary": {
@@ -44,9 +44,9 @@
       "tested": true,
       "coverage": "Interação visual",
       "httpStatus": 200,
-      "durationMs": 2864,
-      "startedAt": "2026-12-24T22:57:27.141Z",
-      "finishedAt": "2026-12-24T22:57:30.005Z",
+      "durationMs": 2698,
+      "startedAt": "2026-12-25T06:01:14.917Z",
+      "finishedAt": "2026-12-25T06:01:17.615Z",
       "error": null,
       "iframe": {
         "present": false,
@@ -131,7 +131,7 @@
         }
       ],
       "evidence": {
-        "screenshotPath": "monitoracao/out/evidences/arena-sumo-2026-12-24T22-57-29-963Z.png"
+        "screenshotPath": "monitoracao/out/evidences/arena-sumo-2026-12-25T06-01-17-571Z.png"
       },
       "interaction": {
         "executed": true,
@@ -149,9 +149,9 @@
       "tested": true,
       "coverage": "Interação visual",
       "httpStatus": 200,
-      "durationMs": 2356,
-      "startedAt": "2026-12-24T22:57:30.030Z",
-      "finishedAt": "2026-12-24T22:57:32.386Z",
+      "durationMs": 2347,
+      "startedAt": "2026-12-25T06:01:17.649Z",
+      "finishedAt": "2026-12-25T06:01:19.996Z",
       "error": null,
       "iframe": {
         "present": false,
@@ -236,7 +236,7 @@
         }
       ],
       "evidence": {
-        "screenshotPath": "monitoracao/out/evidences/robo-labirinto-2026-12-24T22-57-32-345Z.png"
+        "screenshotPath": "monitoracao/out/evidences/robo-labirinto-2026-12-25T06-01-19-951Z.png"
       },
       "interaction": {
         "executed": true,

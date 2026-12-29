@@ -60,9 +60,9 @@ Use <code>checks[].detail</code> para encontrar a observação que produziu a cl
 
 O screenshot local costuma estar em <code>monitoracao/out/evidences/&lt;id&gt;-&lt;timestamp&gt;.png</code>, referenciado por <code>evidence.screenshotPath</code>. Abra a imagem e confira host visual, tela carregada, estado do canvas e eventual sobreposição de erro. Compare com o horário registrado no mesmo monitor.
 
-Na sincronização para o painel, os PNGs ficam em <code>dashboard/public/evidences/</code> com nomes <code>live-&lt;id&gt;.png</code> e o relatório aponta para <code>./public/evidences/...</code>. O arquivo estático pode representar uma execução anterior; compare <code>generatedAt</code> e <code>finishedAt</code> antes de atribuir o screenshot à falha atual.
+Na sincronização para o painel, o workflow reescreve <code>evidence.screenshotPath</code> para <code>./public/evidences/...</code> antes de publicar o resultado e leva os PNGs para <code>dashboard/public/evidences/</code> com nomes <code>live-&lt;id&gt;.png</code>; localmente, <code>run-monitor.ts --mode live</code> faz a mesma cópia. As cópias sincronizadas viajam num artifact separado até o site do Pages e não são commitadas no repositório. O arquivo estático pode representar uma execução anterior; compare <code>generatedAt</code> e <code>finishedAt</code> antes de atribuir o screenshot à falha atual.
 
-O artifact do job de monitoramento no GitHub Actions contém somente o JSON normalizado sanitizado, com retenção curta. Ele não inclui PNGs, traces ou vídeos. Se não houver uma cópia local ou uma evidência aprovada no painel, registre que a imagem não está disponível; não a infira pelo status.
+O artifact do job de monitoramento no GitHub Actions contém somente o JSON normalizado sanitizado, com retenção curta; um segundo artifact carrega apenas as cópias públicas dos PNGs desta execução, também com retenção curta. Nenhum deles inclui traces ou vídeos. Se não houver uma cópia local ou uma evidência aprovada no painel, registre que a imagem não está disponível; não a infira pelo status.
 
 ## 6. Reproduza sem atingir produção
 

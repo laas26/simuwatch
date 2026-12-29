@@ -287,6 +287,14 @@ jobs:
           SIMUWATCH_MONITOR_TIMEOUT_MS: ${{ vars.SIMUWATCH_MONITOR_TIMEOUT_MS }}
         run: npx tsx scripts/run-monitor.ts --mode "$SIMUWATCH_MONITOR_MODE" --out out/result.json
 
+      # Reescreve evidence.screenshotPath para as cópias públicas que o
+      # run-monitor.ts já gravou em dashboard/public/evidences/ (somente
+      # resultados live; em mock o script não faz nada). Feito antes da
+      # validação para que o JSON publicado seja exatamente o JSON validado.
+      - name: Sincronizar caminhos de evidência pública
+        working-directory: monitoracao
+        run: npx tsx scripts/sync-evidence-paths.ts out/result.json
+
       - name: Validar resultado e escrever resumo
         id: validate
         if: always()
@@ -312,6 +320,18 @@ jobs:
         with:
           name: monitor-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: monitoracao/out/result.json
+          retention-days: 7
+          if-no-files-found: error
+
+      # Cópias públicas dos screenshots desta execução para o prepare-pages
+      # empacotar no site. Os PNGs vão só no artifact do Pages: nunca são
+      # commitados no repositório nem enviados para a monitor-data.
+      - name: Publicar evidências públicas (artifact temporário)
+        if: steps.validate.outputs.has_result == 'true' && needs.preflight.outputs.mode == 'live'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: monitor-evidences-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dashboard/public/evidences
           retention-days: 7
           if-no-files-found: error
 
@@ -364,6 +384,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read # necessário para baixar as evidências desta execução
     steps:
       - name: Checkout do código
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -404,6 +425,35 @@ jobs:
           test -f site/monitor-data/index.json
           echo "Arquivos do monitor:" >> "$GITHUB_STEP_SUMMARY"
           find site/monitor-data -maxdepth 5 -type f | sort >> "$GITHUB_STEP_SUMMARY"
+
+      # As evidências desta execução chegam pelo artifact do job de
+      # monitoramento e são sobrescritas por cima das cópias versionadas,
+      # que só servem de fallback no build.
+      - name: Baixar evidências públicas da execução
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: monitor-evidences-${{ github.run_id }}-${{ github.run_attempt }}
+          path: site/public/evidences
+
+      # O contrato exige que todo caminho público citado no latest.json
+      # publicado exista no site; uma evidência órfã é bug de pipeline.
+      - name: Conferir evidências empacotadas
+        run: |
+          set -euo pipefail
+          node -e '
+          const fs = require("fs");
+          const latest = JSON.parse(fs.readFileSync("site/monitor-data/latest.json", "utf8"));
+          for (const monitor of latest.monitors ?? []) {
+            const screenshotPath = monitor.evidence?.screenshotPath;
+            if (!screenshotPath || !screenshotPath.startsWith("./public/evidences/")) continue;
+            const file = "site/" + screenshotPath.slice(2);
+            if (!fs.existsSync(file)) {
+              console.error("::error title=Evidência ausente::" + screenshotPath + " referenciado no latest.json não existe no site.");
+              process.exit(1);
+            }
+          }
+          console.log("Evidências públicas conferidas.");
+          '
 
       - name: Empacotar site para o Pages
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

@@ -6,7 +6,7 @@ Este arquivo reúne regras de trabalho e invariantes do SimuWatch. Para visão f
 
 - O monitor não autentica, não envia formulários nem grava dados em serviços. Interações só podem ser comandos explícitos na allowlist, limitados a canvas visível e inspecionável na mesma origem.
 - Não interaja com DOM interno de iframe cross-origin. Capture a página externa e registre `interaction.responded: null` quando não for possível avaliar a resposta.
-- Screenshots originais ficam em `monitoracao/out/evidences/`, ignorados pelo Git. Cópias de uma execução live podem ser sincronizadas para `dashboard/public/evidences/` apenas quando solicitado; esse conteúdo fica público no Pages e nunca deve ir para `monitor-data`.
+- Screenshots originais ficam em `monitoracao/out/evidences/`, ignorados pelo Git. O workflow sincroniza automaticamente as cópias para `dashboard/public/evidences/` (elas viajam só no artifact do Pages, sem commit no repositório); esse conteúdo fica público no Pages e nunca deve ir para `monitor-data`.
 - A allowlist live em `monitoracao/config/allowlist.json` só pode conter hosts e rotas autorizados pelo responsável; não teste domínios reais sem autorização escrita.
 - Alvos autorizados: os dois simuladores próprios em `simuladores/`, publicados em `https://laas26.github.io/simuwatch/`. Nenhum domínio de terceiros está incluído.
 - O modo live local (`SIMUWATCH_MONITOR_LOCAL_HTTP=true`) aceita apenas hosts de loopback (`127.0.0.1`, `localhost`, `::1`) e nunca afrouxa as regras de HTTPS para alvos remotos.

@@ -379,7 +379,10 @@ jobs:
   prepare-pages:
     name: preparar artifact do Pages
     needs: [preflight, test, publish]
-    if: needs.preflight.outputs.deploy == 'true' && needs.publish.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped')
+    # !cancelled() desliga o success() implícito que o GitHub aplica aos ifs de
+    # job: sem ele, o needs.test.result == 'skipped' (schedule não roda a suíte)
+    # anula a condição e o deploy é pulado mesmo com tudo verde.
+    if: ${{ !cancelled() && needs.preflight.outputs.deploy == 'true' && needs.publish.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

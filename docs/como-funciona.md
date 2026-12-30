@@ -77,6 +77,7 @@ flowchart LR
 - O histórico é **imutável**: cada execução grava um arquivo novo; `latest.json` e `index.json` são derivados.
 - Retenção: 90 dias e no máximo 500 execuções por padrão (`SIMUWATCH_MONITOR_HISTORY_RETENTION_DAYS` e `SIMUWATCH_MONITOR_HISTORY_MAX_RUNS`).
 - **Só JSON normalizado e sanitizado vai para a branch** - nunca screenshots, traces ou vídeos.
+- **As capturas da execução não vão para a branch nem para o repositório:** o job `monitor` as leva num artifact de curta retenção até o deploy, que as empacota em `./public/evidences/` no site. O deploy é reprovado se algum caminho público citado no `latest.json` não existir.
 - Ninguém escreve nela à mão: apenas o job `publish` (o único com permissão `contents: write`), e somente com as variáveis de liberação ativadas.
 
 ## 4. O papel de cada lugar
@@ -85,7 +86,7 @@ flowchart LR
 | --- | --- | --- |
 | `develop` / `main` | código, allowlist, painel, simuladores, documentação | pessoas, via pull request |
 | branch `monitor-data` | só JSON de resultados: `history/`, `latest.json`, `index.json` | apenas o workflow `synthetic-monitor.yml` |
-| GitHub Pages | site estático: painel + simuladores + cópia da `monitor-data` em `./monitor-data/` | jobs de deploy |
+| GitHub Pages | site estático: painel + simuladores + cópia da `monitor-data` em `./monitor-data/` + evidências da execução em `./public/evidences/` | jobs de deploy |
 
 > [!NOTE]
 > As URLs **não** ficam na `monitor-data`. Colar configuração lá não tem efeito: essa branch é consequência da execução, não entrada dela.

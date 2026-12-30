@@ -17,8 +17,8 @@ Este documento define o que o monitoramento do SimuWatch pode fazer, como as evi
 
 ## Evidências e publicação
 
-- Screenshots originais ficam locais e fora do Git (`monitoracao/out/evidences/`); apenas cópias revisadas chegam a `dashboard/public/`, que o build publica no Pages.
-- Antes de publicar, revise o diff e confirme que nenhum arquivo contém dados pessoais, credenciais, conteúdo privado ou informação que não deva ser pública.
+- Screenshots originais ficam locais e fora do Git (`monitoracao/out/evidences/`). Cópias para `dashboard/public/` entram no repositório apenas revisadas, via pull request. Na esteira, as cópias de uma execução live autorizada vão direto para o artifact de curta duração do Pages, sem passar pelo repositório.
+- Antes de publicar localmente, revise o diff e confirme que nenhum arquivo contém dados pessoais, credenciais, conteúdo privado ou informação que não deva ser pública.
 - Nunca publique screenshots, traces, vídeos, dados pessoais ou segredos na branch `monitor-data` nem em artifacts de longa duração.
 
 ## Workflows e exposição pública

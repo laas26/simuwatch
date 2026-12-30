@@ -39,7 +39,7 @@ flowchart LR
 
 - **Observação de caixa-preta:** o coletor mede o que o navegador consegue observar; não inspeciona o código ou as regras internas do jogo.
 - **Status explícitos:** `up`, `degraded`, `down` e `unknown` distinguem saúde, degradação, indisponibilidade e ausência de teste. `unknown` nunca significa aprovado.
-- **Evidências locais e para o painel:** o runner salva PNGs em `monitoracao/out/evidences/`. O modo live também sincroniza o JSON e as capturas válidas para `dashboard/public/data/` e `dashboard/public/evidences/`; revise essas alterações antes de publicá-las.
+- **Evidências locais e para o painel:** o runner salva PNGs em `monitoracao/out/evidences/`. O modo live também sincroniza o JSON e as capturas válidas para `dashboard/public/data/` e `dashboard/public/evidences/`; revise essas alterações antes de publicá-las. No CI, o workflow publica essas capturas automaticamente no site do Pages por meio de artifact de curta duração, sem commit no repositório.
 - **Demonstração isolada:** cenários mock usam `127.0.0.1` e permitem reproduzir resultados sem consultar simuladores públicos.
 
 O fluxo completo, de onde vêm as URLs até o painel publicado (inclusive o papel da branch `monitor-data`), está no guia [**Como Funciona**](docs/como-funciona.md).

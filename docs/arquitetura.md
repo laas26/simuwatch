@@ -29,7 +29,7 @@ flowchart LR
 4. Os screenshots são evidências PNG locais. No modo live, o runner também chama a sincronização do painel: copia imagens válidas para <code>dashboard/public/evidences/</code>, escreve <code>dashboard/public/data/live-report.json</code> e troca as referências para caminhos relativos <code>./public/evidences/...</code>.
 5. O painel estático carrega o relatório live empacotado, mantém a troca para cenários demonstrativos e a importação de JSON. O quality gate consome os status do resultado e falha quando algum monitor não está <code>up</code>.
 
-A sincronização de <code>monitor:live</code> modifica arquivos em <code>dashboard/public/</code>. Eles podem entrar no build estático e ficar públicos se forem versionados e publicados; revise o diff antes de qualquer envio.
+A sincronização de <code>monitor:live</code> modifica arquivos em <code>dashboard/public/</code>. Em execuções locais, eles só entram no build estático e ficam públicos se forem versionados e publicados; revise o diff antes de qualquer envio. Na esteira, o workflow não versiona esses arquivos: o job <code>monitor</code> leva as cópias <code>live-&lt;id&gt;.png</code> num artifact de curta retenção até o <code>prepare-pages</code>, que as empacota no site por cima das cópias versionadas e rejeita o deploy se algum caminho público citado no <code>latest.json</code> não existir.
 
 ## Componentes e contratos
 

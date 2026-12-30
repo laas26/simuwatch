@@ -6,31 +6,28 @@ o versionamento segue o [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## 1.1.2 - 2026-12-30
 
-### Corrigido
-
-- **As evidências live passam a aparecer no painel publicado.** O README prometia a sincronização das capturas para `dashboard/public/evidences/`, mas a última milha do CI não existia: o `latest.json` publicado apontava para `monitoracao/out/evidences/...`, caminho inexistente no Pages, e a galeria mostrava "Captura não publicada nesta origem". Agora o workflow reescreve `evidence.screenshotPath` para `./public/evidences/live-<id>.png` antes da validação e da persistência, leva os PNGs num artifact de curta retenção até o `prepare-pages` e rejeita o deploy se algum caminho público citado no `latest.json` não existir no site. As cópias seguem apenas no artifact do Pages: sem commit no repositório e sem tocar na branch `monitor-data`. Validado de ponta a ponta pela execução live `52674911828` (30/12/2026), com as duas capturas servidas pelo Pages.
-- O painel exibe aviso quando a captura não está disponível na origem, em vez de uma imagem quebrada (#8).
-- O artefato do `pages-demo` passa a incluir a cópia da `monitor-data` (#7).
-- O guia de evidências deixa a captura condicionada a estar publicada na origem (#28).
-
 ### Adicionado
 
-- Esteira de segurança: análise estática com CodeQL (#26), análise dinâmica com ZAP/DAST (#25) e Jenkinsfile da pipeline DevSecOps (#14).
-- Configuração do Dependabot (#15) e verificação de disponibilidade pós-deploy (#12).
-- Documentação SDD com design e planos das fases 1 e 2 (#11, #35, #36), guia de design do painel (#10) e reorganização do README e da documentação (#27).
-- Captura de prévia do painel regenerada com as imagens da primeira execução live publicada após o fix (#47, #48).
+- Esteira de segurança: análise estática com CodeQL, análise dinâmica com ZAP/DAST e Jenkinsfile da pipeline DevSecOps.
+- Configuração do Dependabot e verificação de disponibilidade pós-deploy.
 
 ### Alterado
 
-- A suíte completa de testes passa a rodar somente em pull requests e dispatches; no cron agendado, o monitoramento live é a checagem (#41).
-- Documentação do canal de evidências: arquitetura, como-funciona, README, SECURITY e runbooks descrevem a publicação automática via artifact e a separação entre cópias revisadas no repositório e cópias de execução live no Pages (#45).
-- Dependências atualizadas: `@playwright/test` 1.66.1 (#21, #34), `tsx` 4.23.16 (#24, #39) e `actions/download-artifact` v8.0.2 (#38).
+- A suíte completa de testes passa a rodar somente em pull requests e dispatches; no cron agendado, o monitoramento live é a checagem.
+- Dependências atualizadas: `@playwright/test` 1.66.1, `tsx` 4.23.16 e `actions/download-artifact` v8.0.2.
 
-### Notas da release
+### Corrigido
 
-- Versões `dashboard` e `monitoracao` (+ locks) em `1.1.2`; badge do README atualizado.
-- Schemas inalterados: `schemaVersion` continua `1.0.0`.
-- Validação: typecheck + 43 testes unitários + 37 E2E verdes; execução live `52674911828` com publicação e deploy do Pages concluídos; gate de evidências aprovado no prepare-pages.
+- **As evidências live passam a aparecer no painel publicado.** O README prometia a sincronização das capturas para `dashboard/public/evidences/`, mas a última milha do CI não existia: o `latest.json` publicado apontava para `monitoracao/out/evidences/...`, caminho inexistente no Pages, e a galeria mostrava "Captura não publicada nesta origem". Agora o workflow reescreve `evidence.screenshotPath` para `./public/evidences/live-<id>.png` antes da validação e da persistência, leva os PNGs num artifact de curta retenção até o `prepare-pages` e rejeita o deploy se algum caminho público citado no `latest.json` não existir no site. As cópias seguem apenas no artifact do Pages: sem commit no repositório e sem tocar na branch `monitor-data`. Validado de ponta a ponta pela execução live `52674911828` (30/12/2026), com as duas capturas servidas pelo Pages.
+- O painel exibe aviso quando a captura não está disponível na origem, em vez de uma imagem quebrada.
+- O artefato do `pages-demo` passa a incluir a cópia da `monitor-data`.
+- O guia de evidências deixa a captura condicionada a estar publicada na origem.
+
+### Documentação
+
+- Documentação do canal de evidências: arquitetura, como-funciona, README, SECURITY e runbooks descrevem a publicação automática via artifact e a separação entre cópias revisadas no repositório e cópias de execução live no Pages.
+- Documentação SDD com design e planos das fases 1 e 2, guia de design do painel e reorganização do README e da documentação.
+- Captura de prévia do painel regenerada com as imagens da primeira execução live publicada após o fix, e badge de versão do README atualizada para 1.1.2.
 
 ## 1.1.1 - 2026-12-15
 

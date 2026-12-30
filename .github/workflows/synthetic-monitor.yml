@@ -466,7 +466,9 @@ jobs:
   deploy:
     name: publicar GitHub Pages
     needs: [preflight, prepare-pages]
-    if: needs.preflight.outputs.deploy == 'true' && needs.prepare-pages.result == 'success'
+    # !cancelled() desliga o success() implícito também neste job: o teste
+    # skipped em schedule é dependência transitiva de prepare-pages.
+    if: ${{ !cancelled() && needs.preflight.outputs.deploy == 'true' && needs.prepare-pages.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

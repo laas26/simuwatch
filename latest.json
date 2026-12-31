@@ -1,23 +1,23 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-31T06:24:26.153Z",
+  "generatedAt": "2026-12-31T19:52:46.337Z",
   "source": "automatic",
   "target": {
     "kind": "live",
     "baseUrl": "https://laas26.github.io/"
   },
   "run": {
-    "id": "52915409410",
+    "id": "53028522894",
     "attempt": 1,
     "trigger": "schedule",
     "repository": "laas26/simuwatch",
     "commit": "c17415190490912797d12b60941e0eee82cf191a",
     "branch": "main",
     "workflow": "SimuWatch — monitoramento sintético",
-    "startedAt": "2026-12-31T06:24:20.566Z",
-    "finishedAt": "2026-12-31T06:24:26.153Z",
-    "durationMs": 5587,
-    "url": "https://github.com/laas26/simuwatch/actions/runs/52915409410"
+    "startedAt": "2026-12-31T19:52:41.048Z",
+    "finishedAt": "2026-12-31T19:52:46.337Z",
+    "durationMs": 5290,
+    "url": "https://github.com/laas26/simuwatch/actions/runs/53028522894"
   },
   "overallStatus": "up",
   "summary": {
@@ -44,9 +44,9 @@
       "tested": true,
       "coverage": "Interação visual",
       "httpStatus": 200,
-      "durationMs": 2845,
-      "startedAt": "2026-12-31T06:24:20.899Z",
-      "finishedAt": "2026-12-31T06:24:23.744Z",
+      "durationMs": 2722,
+      "startedAt": "2026-12-31T19:52:41.249Z",
+      "finishedAt": "2026-12-31T19:52:43.971Z",
       "error": null,
       "iframe": {
         "present": false,
@@ -149,9 +149,9 @@
       "tested": true,
       "coverage": "Interação visual",
       "httpStatus": 200,
-      "durationMs": 2342,
-      "startedAt": "2026-12-31T06:24:23.781Z",
-      "finishedAt": "2026-12-31T06:24:26.123Z",
+      "durationMs": 2323,
+      "startedAt": "2026-12-31T19:52:43.995Z",
+      "finishedAt": "2026-12-31T19:52:46.318Z",
       "error": null,
       "iframe": {
         "present": false,
